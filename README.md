@@ -12,6 +12,7 @@ Standalone custom frontend overlay and patch harness for [T3 Code](https://githu
 - `scripts/build.sh` — checks out `UPSTREAM_TAG` into a gitignored `.upstream/` cache, applies `patches/` and `overlay/`, installs dependencies with `vp i`, and builds `apps/web/dist` (mirrored to `dist/`).
 - `scripts/dev.sh` — prepares `.upstream/` and runs `vp run dev:web` for live HMR in T3 Code desktop without touching the desktop backend.
 - `scripts/refresh.sh` — bumps `UPSTREAM_TAG` with 3-way conflict resolution (`git am -3`) or re-exports `patches/` and `overlay/` from `.upstream/`.
+- `scripts/check.sh` — local and CI check (`shellcheck`, overlay hygiene, and clean `git am -3` patch + overlay verification against `UPSTREAM_TAG`).
 
 ## Prerequisites
 
