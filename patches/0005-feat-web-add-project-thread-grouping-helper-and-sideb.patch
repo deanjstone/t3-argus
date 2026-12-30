@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t3-argus <t3-argus@local>
+Date: Thu, 31 Dec 2026 08:05:00 +1100
+Subject: [PATCH] feat(web): add project thread grouping helper and sidebar nav menu slot
+
+---
+ apps/web/src/components/Sidebar.logic.test.ts | 16 ++++++++++++++++
+ apps/web/src/components/Sidebar.logic.ts      | 20 ++++++++++++++++++++
+ apps/web/src/components/Sidebar.tsx           |  3 +++
+ 3 files changed, 39 insertions(+)
+
+diff --git a/apps/web/src/components/Sidebar.logic.test.ts b/apps/web/src/components/Sidebar.logic.test.ts
+index f6b34ada..0b07157a 100644
+--- a/apps/web/src/components/Sidebar.logic.test.ts
++++ b/apps/web/src/components/Sidebar.logic.test.ts
+@@ -34,6 +34,7 @@ import {
+   type SidebarSection,
+   resolveSidebarDropVerb,
+   groupSidebarThreadsByProject,
++  groupThreadsByProject,
+   withoutRemovedCheckout,
+ } from "./Sidebar.logic";
+ import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+@@ -1108,3 +1109,18 @@ describe("applySidebarThreadDrop", () => {
+     ).toEqual(["b1", "a2"]);
+   });
+ });
++
++describe("groupThreadsByProject", () => {
++  it("groups interleaved threads into project runs ordered by first appearance", () => {
++    const threads = [
++      { id: "a1", environmentId: "env-1", projectId: "p-a", order: 2 },
++      { id: "b1", environmentId: "env-1", projectId: "p-b", order: 1 },
++      { id: "a2", environmentId: "env-1", projectId: "p-a", order: 1 },
++      { id: "a3", environmentId: "env-2", projectId: "p-a", order: 1 },
++    ];
++    expect(groupThreadsByProject(threads).map((t) => t.id)).toEqual(["a1", "a2", "b1", "a3"]);
++    expect(
++      groupThreadsByProject(threads, (left, right) => left.order - right.order).map((t) => t.id),
++    ).toEqual(["a2", "a1", "b1", "a3"]);
++  });
++});
+diff --git a/apps/web/src/components/Sidebar.logic.ts b/apps/web/src/components/Sidebar.logic.ts
+index 2ad1a436..2d21f079 100644
+--- a/apps/web/src/components/Sidebar.logic.ts
++++ b/apps/web/src/components/Sidebar.logic.ts
+@@ -1513,3 +1513,23 @@ export function sortScopedProjectsForSidebar<
+       left.id.localeCompare(right.id),
+   );
+ }
++
++/**
++ * Gathers threads into runs per project, keeping the incoming order inside a
++ * run and ordering runs by their first thread, so the sidebar can label each
++ * project once.
++ */
++export function groupThreadsByProject<
++  T extends { readonly environmentId: string; readonly projectId: string },
++>(threads: readonly T[], compareWithinProject?: (a: T, b: T) => number): T[] {
++  const groups = new Map<string, T[]>();
++  for (const thread of threads) {
++    const key = `${thread.environmentId}\u0000${thread.projectId}`;
++    const group = groups.get(key);
++    if (group) group.push(thread);
++    else groups.set(key, [thread]);
++  }
++  return [...groups.values()].flatMap((group) =>
++    compareWithinProject ? group.sort(compareWithinProject) : group,
++  );
++}
+diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
+index 86dbd02d..4e7e9845 100644
+--- a/apps/web/src/components/Sidebar.tsx
++++ b/apps/web/src/components/Sidebar.tsx
+@@ -273,6 +273,7 @@ import {
+   SidebarThreadGroup,
+   useSidebarOutlines,
+ } from "./sidebar/SidebarThreadGroup";
++import { SidebarNavMenu, useAppNavVariant } from "./sidebar/AppRail";
+ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
+ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
+ import { onNavigationBlocked } from "../lib/navigationBlockers";
+@@ -3831,6 +3832,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+     openCommandPalette({ open: "new-thread-in" });
+   };
+ 
++  const appNavVariant = useAppNavVariant();
+   const newThreadShortcutLabel =
+     shortcutLabelForCommand(keybindings, "chat.new") ??
+     (canReuseCurrentProject ? shortcutLabelForCommand(keybindings, "chat.newLocal") : undefined);
+@@ -3838,6 +3840,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+   return (
+     <SidebarFolderDrop>
+       <SidebarChromeHeader isElectron={isElectron} />
++      {appNavVariant === "menu" ? <SidebarNavMenu /> : null}
+       <SidebarContent
+         ref={sidebarContentRef}
+         className={cn(
