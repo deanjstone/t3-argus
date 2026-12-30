@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t3-argus <t3-argus@local>
+Date: Thu, 31 Dec 2026 08:10:00 +1100
+Subject: [PATCH] feat(web): add window-centered chat canvas offset and stacking isolation
+
+---
+ apps/web/src/components/chat/ChatCanvas.tsx | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/apps/web/src/components/chat/ChatCanvas.tsx b/apps/web/src/components/chat/ChatCanvas.tsx
+index f91b8135..e3ad9075 100644
+--- a/apps/web/src/components/chat/ChatCanvas.tsx
++++ b/apps/web/src/components/chat/ChatCanvas.tsx
+@@ -87,7 +87,8 @@ export function ChatCanvas({
+     const probe = widthProbeRef.current;
+     const htmlPreviewProbe = htmlPreviewWidthProbeRef.current;
+     const detailsCardProbe = detailsCardWidthProbeRef.current;
+-    if (!element || !probe || !htmlPreviewProbe || !detailsCardProbe) return;
++    const panel = element?.parentElement;
++    if (!element || !probe || !htmlPreviewProbe || !detailsCardProbe || !panel) return;
+     const findBar =
+       detailsCardTopInset > 0 ? element.querySelector<HTMLElement>("[data-thread-find-bar]") : null;
+     let disposed = false;
+@@ -97,6 +98,8 @@ export function ChatCanvas({
+           NonNullable<ChatCanvasMeasurements["transition"]>)
+       | null = null;
+     const measure = () => {
++      const panelLeft = Math.max(0, panel.getBoundingClientRect().left);
++      element.style.setProperty("--chat-window-offset", `${panelLeft}px`);
+       const width = element.clientWidth;
+       const transitions = panelWidthTransitions(element);
+       if (
+@@ -161,7 +164,7 @@ export function ChatCanvas({
+       );
+     };
+     measure();
+-    const observed: Element[] = [element, probe, htmlPreviewProbe, detailsCardProbe];
++    const observed: Element[] = [element, probe, htmlPreviewProbe, detailsCardProbe, panel];
+     if (findBar) observed.push(findBar);
+     if (timelineElement) observed.push(timelineElement);
+     const stopObserving = observeResize(observed, measure);
+@@ -224,7 +227,7 @@ export function ChatCanvas({
+         ref={elementRef}
+         data-chat-canvas
+         data-preview-overlaps-chat={layout.overlapsChat || undefined}
+-        className="relative flex min-h-0 min-w-0 flex-1 flex-col"
++        className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col"
+         style={
+           {
+             "--chat-timeline-gutter": `${measurements.timelineGutter}px`,

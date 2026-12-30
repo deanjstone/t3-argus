@@ -75,3 +75,12 @@ scripts/build.sh --check
   - Groups connected projects into **Active → Working → Snoozed → Settled**, sorted by last activity.
   - Shared click / Shift+click section filter bar and left-aligned project cards with per-section thread counts.
   - Accessible from the sidebar footer, Command Palette (`Open dashboard`), and dismissible with `Escape`.
+
+## Stream 2 features
+
+- **Layer 2A — App rail & sidebar chrome** (`overlay/src/components/sidebar/AppRail.tsx`, `patches/0004-...`):
+  - Adds a slim desktop `AppRail` left of the thread sidebar (supporting `?nav=seamless`, `?nav=rail`, and `?nav=menu`), moving Threads, Dashboard, Issues, Pull requests, Workflows, Usage, Wrapped, and Settings onto the rail while keeping T3 branding and mobile footer navigation.
+- **Layer 2B — Project thread grouping & sidebar nav slot** (`patches/0005-...`):
+  - Adds `groupThreadsByProject` in `Sidebar.logic.ts` with unit tests in `Sidebar.logic.test.ts` and renders `SidebarNavMenu` when `?nav=menu` is active.
+- **Layer 2C — Chat chrome alignment** (`patches/0006-...`):
+  - Adds `--chat-window-offset` tracking and stacking isolation (`isolate`) in `ChatCanvas.tsx` so the chat canvas aligns cleanly beside the app rail and sidebar.
