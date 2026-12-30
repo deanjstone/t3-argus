@@ -1,6 +1,8 @@
-import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
-import { getThreadSortTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import { getThreadSortTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
@@ -112,7 +114,14 @@ export function DashboardPage() {
       {
         when: () => !isCommandPaletteOpen(),
         onKeyDown: (event) => {
-          if (event.key !== "Escape" || event.defaultPrevented) return false;
+          if (
+            event.key !== "Escape" ||
+            event.defaultPrevented ||
+            event.isComposing ||
+            event.repeat
+          ) {
+            return false;
+          }
           event.preventDefault();
           void navigateToMainApp();
         },
@@ -124,13 +133,24 @@ export function DashboardPage() {
     const memberKeys = new Set(
       group.memberProjects.map((member) => `${member.environmentId}:${member.id}`),
     );
+    const now = new Date().toISOString();
+    const sectionRank = (thread: (typeof threads)[number]): number => {
+      const capabilities = serverConfigs.get(thread.environmentId)?.environment.capabilities;
+      if (capabilities?.threadSnooze === true && effectiveSnoozed(thread, { now })) return 2;
+      if (capabilities?.threadSettlement === true && thread.settledOverride === "settled") return 3;
+      if (isThreadWorking(thread)) return 1;
+      return 0;
+    };
     const projectThreads = filterVisibleThreadListThreads(threads, { delegatedUnderParent }).filter(
       (thread) => memberKeys.has(`${thread.environmentId}:${thread.projectId}`),
     );
-    projectThreads.sort(
-      (left, right) =>
-        getThreadSortTimestamp(right, "updated_at") - getThreadSortTimestamp(left, "updated_at"),
-    );
+    projectThreads.sort((left, right) => {
+      const rankDiff = sectionRank(left) - sectionRank(right);
+      if (rankDiff !== 0) return rankDiff;
+      return (
+        getThreadSortTimestamp(right, "updated_at") - getThreadSortTimestamp(left, "updated_at")
+      );
+    });
     const latestThread = projectThreads[0] ?? null;
     if (latestThread) {
       void navigate({
@@ -299,8 +319,8 @@ function ProjectCard({
       className="flex w-full cursor-pointer items-center gap-3 rounded-xl bg-(--row-surface) px-3 py-2.5 text-left outline-none squircle transition-colors hover:bg-(--row-surface-hover) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
       <ProjectFavicon project={group} className="size-8 shrink-0" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex min-w-0 items-baseline gap-2">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex min-w-0 items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
             {group.displayName}
           </span>
@@ -309,9 +329,9 @@ function ProjectCard({
               <LastActivityLabel timestampMs={lastActivityMs} />
             </span>
           )}
-        </div>
+        </span>
         <ThreadCounts working={working} active={active} snoozed={snoozed} settled={settled} />
-      </div>
+      </span>
     </button>
   );
 }

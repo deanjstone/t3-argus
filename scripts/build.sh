@@ -14,7 +14,8 @@ Options:
   --prepare-only   Checkout upstream and apply patches + overlay, without installing or building
   --install        Force `vp i` even when dependencies match UPSTREAM_TAG
   --check          Run `vp run check` after installing dependencies
-  --clean          Remove .upstream/ and dist/ before building from scratch
+  --clean          Remove managed .upstream/ and dist/ before building from scratch
+  --force          Discard unexported commits or edits in .upstream/
   -h, --help       Show this help
 EOF
 }
@@ -23,6 +24,7 @@ prepare_only=0
 force_install=0
 run_check=0
 clean_first=0
+force_reset=0
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -30,6 +32,7 @@ while [ "$#" -gt 0 ]; do
     --install) force_install=1; shift ;;
     --check) run_check=1; shift ;;
     --clean) clean_first=1; shift ;;
+    --force) force_reset=1; shift ;;
     -h | --help) usage; exit 0 ;;
     *) echo "build.sh: unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -38,11 +41,14 @@ done
 tag="$(read_upstream_tag)"
 
 if [ "$clean_first" = "1" ]; then
+  if [ -e "$UPSTREAM_DIR" ]; then
+    check_upstream_clean_or_force "$force_reset"
+  fi
   echo "t3-argus: removing $UPSTREAM_DIR and $DIST_DIR..."
   rm -rf -- "$UPSTREAM_DIR" "$DIST_DIR"
 fi
 
-ensure_upstream_checkout "$tag"
+ensure_upstream_checkout "$tag" "" "$force_reset"
 apply_patches
 apply_overlay
 
