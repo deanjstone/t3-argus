@@ -1,0 +1,194 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t3-argus <t3-argus@local>
+Date: Wed, 30 Dec 2026 19:46:24 +1100
+Subject: [PATCH 2/2] feat(web): wire Project Dashboard route, sidebar nav, and
+ command palette
+
+---
+ apps/web/src/components/CommandPalette.tsx    | 12 +++++++++++
+ .../src/components/sidebar/SidebarChrome.tsx  | 11 ++++++++++
+ .../src/components/sidebar/mainAppLocation.ts |  2 +-
+ apps/web/src/routeTree.gen.ts                 | 21 +++++++++++++++++++
+ 4 files changed, 45 insertions(+), 1 deletion(-)
+
+diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
+index 10d4e1ee..c4dd3d9d 100644
+--- a/apps/web/src/components/CommandPalette.tsx
++++ b/apps/web/src/components/CommandPalette.tsx
+@@ -74,6 +74,7 @@ import {
+   CheckIcon,
+   ChevronRightIcon,
+   CornerLeftUpIcon,
++  LayoutGridIcon,
+   FileSearchIcon,
+   FolderGit2Icon,
+   FolderIcon,
+@@ -2054,6 +2055,17 @@ function OpenCommandPaletteDialog(props: {
+     });
+   }
+ 
++  actionItems.push({
++    kind: "action",
++    value: "action:dashboard",
++    searchTerms: ["dashboard", "projects", "overview", "grid", "home"],
++    title: gt`Open dashboard`,
++    icon: <LayoutGridIcon className={ITEM_ICON_CLASS} />,
++    run: async () => {
++      await navigate({ to: "/dashboard" });
++    },
++  });
++
+   actionItems.push({
+     kind: "action",
+     value: "action:usage",
+diff --git a/apps/web/src/components/sidebar/SidebarChrome.tsx b/apps/web/src/components/sidebar/SidebarChrome.tsx
+index 8999090d..f33151df 100644
+--- a/apps/web/src/components/sidebar/SidebarChrome.tsx
++++ b/apps/web/src/components/sidebar/SidebarChrome.tsx
+@@ -2,6 +2,7 @@ import {
+   ArrowLeftIcon,
+   ArrowRightIcon,
+   ChartNoAxesColumnIcon,
++  LayoutGridIcon,
+   SettingsIcon,
+   GiftIcon,
+ } from "lucide-react";
+@@ -277,6 +278,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+     void navigate({ to: "/settings" });
+   };
+ 
++  const handleDashboardClick = () => {
++    closeMobileSidebar();
++    void navigate({ to: "/dashboard" });
++  };
++
+   const handleUsageClick = () => {
+     if (isMobile) {
+       setOpenMobile(false);
+@@ -323,6 +329,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+             label={gt`Settings`}
+             onClick={handleSettingsClick}
+           />
++          <SidebarUtilityItem
++            icon={<LayoutGridIcon />}
++            label={gt`Dashboard`}
++            onClick={handleDashboardClick}
++          />
+           {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
+             <SidebarUtilityItem
+               icon={<PullRequestGlyph.pullRequest />}
+diff --git a/apps/web/src/components/sidebar/mainAppLocation.ts b/apps/web/src/components/sidebar/mainAppLocation.ts
+index 18400e36..9bf71246 100644
+--- a/apps/web/src/components/sidebar/mainAppLocation.ts
++++ b/apps/web/src/components/sidebar/mainAppLocation.ts
+@@ -17,7 +17,7 @@ export function isAppModalPage(pathname: string) {
+ export function isSidebarUtilityPage(pathname: string) {
+   return (
+     pathname.startsWith("/projects/") ||
+-    /^\/(pull-requests|issues|workflows|wrapped)\/?$/.test(pathname)
++    /^\/(pull-requests|issues|workflows|wrapped|dashboard)\/?$/.test(pathname)
+   );
+ }
+ 
+diff --git a/apps/web/src/routeTree.gen.ts b/apps/web/src/routeTree.gen.ts
+index b4dea8ca..e9c219a8 100644
+--- a/apps/web/src/routeTree.gen.ts
++++ b/apps/web/src/routeTree.gen.ts
+@@ -25,6 +25,7 @@ import { Route as ChatSettingsRouteImport } from './routes/_chat.settings'
+ import { Route as ChatPullRequestsRouteImport } from './routes/_chat.pull-requests'
+ import { Route as ChatNewRouteImport } from './routes/_chat.new'
+ import { Route as ChatIssuesRouteImport } from './routes/_chat.issues'
++import { Route as ChatDashboardRouteImport } from './routes/_chat.dashboard'
+ import { Route as ThreadsEnvironmentIdThreadIdRouteImport } from './routes/threads.$environmentId.$threadId'
+ import { Route as ChatSettingsWorktreesRouteImport } from './routes/_chat.settings.worktrees'
+ import { Route as ChatSettingsVoiceRouteImport } from './routes/_chat.settings.voice'
+@@ -137,6 +138,11 @@ const ChatIssuesRoute = ChatIssuesRouteImport.update({
+   path: '/issues',
+   getParentRoute: () => ChatRoute,
+ } as any)
++const ChatDashboardRoute = ChatDashboardRouteImport.update({
++  id: '/dashboard',
++  path: '/dashboard',
++  getParentRoute: () => ChatRoute,
++} as any)
+ const ThreadsEnvironmentIdThreadIdRoute =
+   ThreadsEnvironmentIdThreadIdRouteImport.update({
+     id: '/threads/$environmentId/$threadId',
+@@ -316,6 +322,7 @@ export interface FileRoutesByFullPath {
+   '/pair': typeof PairRoute
+   '/welcome': typeof WelcomeRoute
+   '/wrapped': typeof WrappedRoute
++  '/dashboard': typeof ChatDashboardRoute
+   '/issues': typeof ChatIssuesRoute
+   '/new': typeof ChatNewRoute
+   '/pull-requests': typeof ChatPullRequestsRoute
+@@ -364,6 +371,7 @@ export interface FileRoutesByTo {
+   '/pair': typeof PairRoute
+   '/welcome': typeof WelcomeRoute
+   '/wrapped': typeof WrappedRoute
++  '/dashboard': typeof ChatDashboardRoute
+   '/issues': typeof ChatIssuesRoute
+   '/new': typeof ChatNewRoute
+   '/pull-requests': typeof ChatPullRequestsRoute
+@@ -415,6 +423,7 @@ export interface FileRoutesById {
+   '/pair': typeof PairRoute
+   '/welcome': typeof WelcomeRoute
+   '/wrapped': typeof WrappedRoute
++  '/_chat/dashboard': typeof ChatDashboardRoute
+   '/_chat/issues': typeof ChatIssuesRoute
+   '/_chat/new': typeof ChatNewRoute
+   '/_chat/pull-requests': typeof ChatPullRequestsRoute
+@@ -467,6 +476,7 @@ export interface FileRouteTypes {
+     | '/pair'
+     | '/welcome'
+     | '/wrapped'
++    | '/dashboard'
+     | '/issues'
+     | '/new'
+     | '/pull-requests'
+@@ -515,6 +525,7 @@ export interface FileRouteTypes {
+     | '/pair'
+     | '/welcome'
+     | '/wrapped'
++    | '/dashboard'
+     | '/issues'
+     | '/new'
+     | '/pull-requests'
+@@ -565,6 +576,7 @@ export interface FileRouteTypes {
+     | '/pair'
+     | '/welcome'
+     | '/wrapped'
++    | '/_chat/dashboard'
+     | '/_chat/issues'
+     | '/_chat/new'
+     | '/_chat/pull-requests'
+@@ -734,6 +746,13 @@ declare module '@tanstack/react-router' {
+       preLoaderRoute: typeof ChatIssuesRouteImport
+       parentRoute: typeof ChatRoute
+     }
++    '/_chat/dashboard': {
++      id: '/_chat/dashboard'
++      path: '/dashboard'
++      fullPath: '/dashboard'
++      preLoaderRoute: typeof ChatDashboardRouteImport
++      parentRoute: typeof ChatRoute
++    }
+     '/threads/$environmentId/$threadId': {
+       id: '/threads/$environmentId/$threadId'
+       path: '/threads/$environmentId/$threadId'
+@@ -1028,6 +1047,7 @@ const ChatSettingsRouteWithChildren = ChatSettingsRoute._addFileChildren(
+ )
+ 
+ interface ChatRouteChildren {
++  ChatDashboardRoute: typeof ChatDashboardRoute
+   ChatIssuesRoute: typeof ChatIssuesRoute
+   ChatNewRoute: typeof ChatNewRoute
+   ChatPullRequestsRoute: typeof ChatPullRequestsRoute
+@@ -1041,6 +1061,7 @@ interface ChatRouteChildren {
+ }
+ 
+ const ChatRouteChildren: ChatRouteChildren = {
++  ChatDashboardRoute: ChatDashboardRoute,
+   ChatIssuesRoute: ChatIssuesRoute,
+   ChatNewRoute: ChatNewRoute,
+   ChatPullRequestsRoute: ChatPullRequestsRoute,
