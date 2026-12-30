@@ -1,0 +1,653 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t3-argus <t3-argus@local>
+Date: Wed, 30 Dec 2026 19:41:44 +1100
+Subject: [PATCH] style(web): port Aspekta/Azeret Mono fonts, palette, and
+ popup surface tokens
+
+---
+ apps/web/src/appearanceFonts.ts             |  11 +-
+ apps/web/src/components/ui/command.tsx      |  20 +-
+ apps/web/src/components/ui/dialog-styles.ts |   1 +
+ apps/web/src/components/ui/menu.tsx         |  26 +-
+ apps/web/src/components/ui/select.tsx       |  15 +-
+ apps/web/src/index.css                      | 286 +++++++++++++++++---
+ 6 files changed, 290 insertions(+), 69 deletions(-)
+
+diff --git a/apps/web/src/appearanceFonts.ts b/apps/web/src/appearanceFonts.ts
+index cca358d5..cc6fa1e1 100644
+--- a/apps/web/src/appearanceFonts.ts
++++ b/apps/web/src/appearanceFonts.ts
+@@ -10,12 +10,16 @@ import {
+   MIN_PROMPT_FONT_SIZE,
+ } from "@t3tools/contracts/settings";
+ 
++// Aspekta and Azeret Mono are bundled (see index.css); the platform fonts
++// behind them cover glyphs they lack.
++const BUNDLED_FONT_FAMILIES: ReadonlySet<string> = new Set(["Aspekta", "Azeret Mono"]);
++
+ export const DEFAULT_SANS_FONT_STACK =
+-  '-apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif';
++  'Aspekta, -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif';
+ 
+ // Some engines map `ui-monospace` to a proportional font, so prefer concrete names.
+ export const DEFAULT_CODE_FONT_STACK =
+-  '"SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace';
++  '"Azeret Mono", "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace';
+ 
+ export const TYPOGRAPHY_ADVANCED_STORAGE_KEY = "t3code:typography-advanced";
+ 
+@@ -301,7 +305,8 @@ export function resolveDefaultFamilyLabel(stack: string): string | null {
+       if (resolved !== null) return resolved;
+       continue;
+     }
+-    if (isFontFamilyAvailable(family)) return family;
++    // A bundled font measures as missing until something renders with it.
++    if (BUNDLED_FONT_FAMILIES.has(family) || isFontFamilyAvailable(family)) return family;
+   }
+   return null;
+ }
+diff --git a/apps/web/src/components/ui/command.tsx b/apps/web/src/components/ui/command.tsx
+index b6c2aef0..538e2aab 100644
+--- a/apps/web/src/components/ui/command.tsx
++++ b/apps/web/src/components/ui/command.tsx
+@@ -17,7 +17,7 @@ import {
+ } from "~/components/ui/autocomplete";
+ import {
+   DIALOG_BACKDROP_CLASS,
+-  DIALOG_POPUP_CLASS,
++  DIALOG_POPUP_BASE_CLASS,
+   DIALOG_POPUP_LAYOUT_CLASS,
+   DIALOG_SURFACE_CLASS,
+ } from "~/components/ui/dialog-styles";
+@@ -157,9 +157,9 @@ function CommandDialogPopup({
+           finalFocus={resolveFinalFocus}
+           ref={popupRef}
+           className={cn(
+-            DIALOG_POPUP_CLASS,
++            DIALOG_POPUP_BASE_CLASS,
+             COMMAND_POPUP_CLASS,
+-            "data-ending-style:pointer-events-none",
++            "popup-surface panel-edge rounded-3xl data-ending-style:pointer-events-none",
+             className,
+           )}
+           data-slot="command-dialog-popup"
+@@ -215,7 +215,7 @@ function CommandInput({
+   ...props
+ }: React.ComponentProps<typeof AutocompleteInput>) {
+   return (
+-    <div className="px-[var(--command-shell-inset)] py-1.5 [&_[data-slot=autocomplete-start-addon]]:ps-[calc(var(--command-shell-inset)+0.0625rem)]">
++    <div className="border-b border-border px-[var(--command-shell-inset)] py-1.5 [&_[data-slot=autocomplete-start-addon]]:ps-[calc(var(--command-shell-inset)+0.0625rem)]">
+       <AutocompleteInput
+         autoFocus
+         className={cn(
+@@ -301,13 +301,13 @@ function CommandItem({
+   return (
+     <AutocompleteItem
+       className={cn(
+-        "rounded-lg py-1.5 data-selected:bg-(--contrast-command-selected) data-highlighted:bg-(--contrast-command-highlight) data-highlighted:text-foreground [&[data-highlighted][data-selected]]:bg-(--contrast-command-highlight) [&[data-highlighted][data-selected]]:text-foreground",
++        "rounded-xl py-1.5 squircle",
+         active &&
+           "forced-colors:bg-[Highlight]! forced-colors:text-[HighlightText]! forced-colors:forced-color-adjust-none forced-colors:[&_*]:text-[HighlightText]! forced-colors:[&_[data-slot=kbd]]:bg-transparent!",
+-        active !== undefined &&
+-          "cursor-pointer hover:bg-transparent hover:text-inherit data-highlighted:bg-transparent data-highlighted:text-inherit data-selected:bg-transparent data-selected:text-inherit [&[data-highlighted][data-selected]]:bg-transparent [&[data-highlighted][data-selected]]:text-inherit",
+-        active &&
+-          "bg-accent! text-accent-foreground! dark:not-forced-colors:bg-foreground/8! dark:not-forced-colors:text-foreground!",
++        active === undefined
++          ? "data-selected:not-data-highlighted:bg-(--popup-row-selected) data-highlighted:bg-(--popup-row-highlight) data-highlighted:text-foreground [&[data-highlighted][data-selected]]:bg-(--popup-row-highlight) [&[data-highlighted][data-selected]]:text-foreground"
++          : "cursor-pointer hover:bg-transparent hover:text-inherit data-highlighted:bg-transparent data-highlighted:text-inherit data-selected:bg-transparent data-selected:text-inherit [&[data-highlighted][data-selected]]:bg-transparent [&[data-highlighted][data-selected]]:text-inherit",
++        active && "bg-(--popup-row-highlight)! text-accent-foreground!",
+         className,
+       )}
+       data-active={active || undefined}
+@@ -333,7 +333,7 @@ function CommandFooter({ className, ...props }: React.ComponentProps<"div">) {
+   return (
+     <div
+       className={cn(
+-        "relative flex items-center justify-between gap-2 rounded-b-[calc(var(--radius-2xl)-1px)] border-t border-foreground/[0.07] bg-foreground/[0.025] px-[var(--command-content-inset)] py-2.5 font-medium text-sm text-muted-foreground [&_[data-slot=kbd-group]]:font-sans [&_[data-slot=kbd]]:bg-foreground/[0.08] [&_[data-slot=kbd]]:text-foreground [&_[data-slot=kbd]]:ring-0",
++        "relative flex items-center justify-between gap-2 border-t border-border px-[var(--command-content-inset)] py-2.5 font-medium text-xs text-muted-foreground [&_[data-slot=kbd-group]]:font-sans [&_[data-slot=kbd]]:bg-(--popup-row-selected) [&_[data-slot=kbd]]:text-foreground [&_[data-slot=kbd]]:shadow-(--panel-drop) [&_[data-slot=kbd]]:ring-0",
+         className,
+       )}
+       data-slot="command-footer"
+diff --git a/apps/web/src/components/ui/dialog-styles.ts b/apps/web/src/components/ui/dialog-styles.ts
+index 6bc8b7cd..e52ecad2 100644
+--- a/apps/web/src/components/ui/dialog-styles.ts
++++ b/apps/web/src/components/ui/dialog-styles.ts
+@@ -19,6 +19,7 @@ const DIALOG_MOBILE_SHEET_CLASS =
+ 
+ export {
+   DIALOG_BACKDROP_CLASS,
++  DIALOG_POPUP_BASE_CLASS,
+   DIALOG_MEDIA_BACKDROP_CLASS,
+   DIALOG_MOBILE_SHEET_CLASS,
+   DIALOG_POPUP_CLASS,
+diff --git a/apps/web/src/components/ui/menu.tsx b/apps/web/src/components/ui/menu.tsx
+index c1b8f9cc..ce53b38b 100644
+--- a/apps/web/src/components/ui/menu.tsx
++++ b/apps/web/src/components/ui/menu.tsx
+@@ -66,7 +66,7 @@ function MenuPopup({
+       >
+         <MenuPrimitive.Popup
+           className={cn(
+-            "dropdown-glass relative flex origin-(--transform-origin) rounded-lg shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] outline-none focus:outline-none dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)]",
++            "popup-surface panel-edge relative flex origin-(--transform-origin) rounded-2xl outline-none focus:outline-none",
+             // Electron drag hit-testing ignores z-index; opt portaled menus out to keep overlapping rows
+             // hoverable.
+             "[-webkit-app-region:no-drag]",
+@@ -77,7 +77,9 @@ function MenuPopup({
+           data-slot="menu-popup"
+           {...props}
+         >
+-          <div className="max-h-(--available-height) w-full overflow-y-auto p-1">{children}</div>
++          <div className="max-h-(--available-height) w-full overflow-y-auto rounded-[inherit] p-1 squircle">
++            {children}
++          </div>
+         </MenuPrimitive.Popup>
+       </MenuPrimitive.Positioner>
+     </MenuPrimitive.Portal>
+@@ -97,24 +99,24 @@ function MenuSearchInput({
+   ...props
+ }: Omit<InputProps, "className" | "size" | "unstyled" | "nativeInput"> & { busy?: boolean }) {
+   return (
+-    <label className="block min-w-0 shrink-0 cursor-text px-2 pt-1.5 pb-1">
+-      <div className="relative -translate-y-px border-b border-border/70 pb-1.5 transition-colors focus-within:border-ring">
++    <div className="-mx-1 -mt-1 mb-1 min-w-0 shrink-0 border-b border-border">
++      <div className="relative">
+         {busy ? (
+           <Spinner
+             aria-hidden="true"
+             size="md"
+             tone="muted"
+-            className="pointer-events-none absolute top-1.5 left-0"
++            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+           />
+         ) : (
+           <SearchIcon
+             aria-hidden="true"
+-            className="pointer-events-none absolute top-1.5 left-0 size-4 shrink-0 text-muted-foreground/55"
++            className="pointer-events-none absolute top-1/2 left-3 size-4 shrink-0 -translate-y-1/2 text-muted-foreground"
+           />
+         )}
+         <Input
+           {...props}
+-          className="rounded-none bg-transparent text-sm [&_input]:h-6.5 [&_input]:pl-5 [&_input]:font-sans [&_input]:leading-6.5"
++          className="rounded-none bg-transparent text-sm [&_input]:h-10 [&_input]:ps-9 [&_input]:pe-3 [&_input]:font-sans [&_input]:leading-10"
+           size="sm"
+           unstyled
+           onKeyDown={(event) => {
+@@ -131,7 +133,7 @@ function MenuSearchInput({
+           }}
+         />
+       </div>
+-    </label>
++    </div>
+   );
+ }
+ 
+@@ -153,7 +155,7 @@ function MenuItem({
+   return (
+     <MenuPrimitive.Item
+       className={cn(
+-        "[&>svg]:-mx-0.5 flex min-h-8 cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1 text-base text-foreground outline-none data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-accent data-disabled:hover:bg-transparent data-inset:ps-8 data-[variant=destructive]:text-destructive-foreground data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&>svg:not([class*='opacity-'])]:opacity-80 [&>svg:not([class*='size-'])]:size-4.5 sm:[&>svg:not([class*='size-'])]:size-4 [&>svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:[&>svg:not([class*='text-'])]:text-current [&>svg]:pointer-events-none [&>svg]:shrink-0",
++        "[&>svg]:-mx-0.5 flex min-h-8 cursor-pointer select-none items-center gap-2 rounded-xl px-2 py-1 squircle text-base text-foreground outline-none data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-(--popup-row-highlight) data-disabled:hover:bg-transparent data-inset:ps-8 data-[variant=destructive]:text-destructive-foreground data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&>svg:not([class*='opacity-'])]:opacity-80 [&>svg:not([class*='size-'])]:size-4.5 sm:[&>svg:not([class*='size-'])]:size-4 [&>svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:[&>svg:not([class*='text-'])]:text-current [&>svg]:pointer-events-none [&>svg]:shrink-0",
+         variant === "ghost" &&
+           buttonVariants({
+             variant: "ghost",
+@@ -202,7 +204,7 @@ function MenuCheckboxItem({
+     <MenuPrimitive.CheckboxItem
+       checked={checked}
+       className={cn(
+-        "grid min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center gap-2 rounded-sm py-1 ps-2 text-base text-foreground outline-none data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
++        "grid min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center gap-2 rounded-xl py-1 ps-2 squircle text-base text-foreground outline-none data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-(--popup-row-highlight) data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+         variant === "switch"
+           ? "grid-cols-[1fr_auto] gap-4 pe-1.5"
+           : trailingIndicator
+@@ -272,7 +274,7 @@ function MenuRadioItem({
+   return (
+     <MenuPrimitive.RadioItem
+       className={cn(
+-        "[&_svg]:-mx-0.5 flex min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center rounded-sm px-2 py-1 text-base text-foreground outline-none data-checked:bg-foreground/[0.08] data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
++        "[&_svg]:-mx-0.5 flex min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center rounded-xl px-2 py-1 squircle text-base text-foreground outline-none data-checked:not-data-highlighted:bg-(--popup-row-selected) data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-(--popup-row-highlight) data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+         className,
+         forcedColorsHighlightClassName,
+       )}
+@@ -379,7 +381,7 @@ function MenuSubTrigger({
+     <MenuPrimitive.SubmenuTrigger
+       className={cn(
+         // Exclude the last SVG so leading-icon margin rules cannot remove the chevron's ms-auto alignment.
+-        "[&>svg:not(:last-child)]:-mx-0.5 flex min-h-8 cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-base text-foreground outline-none data-disabled:cursor-not-allowed data-disabled:pointer-events-none data-highlighted:bg-accent data-popup-open:bg-accent data-inset:ps-8 data-highlighted:text-accent-foreground data-popup-open:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground [&>svg:not(:last-child):not([class*='opacity-'])]:opacity-80 [&_svg]:pointer-events-none [&>svg]:shrink-0",
++        "[&>svg:not(:last-child)]:-mx-0.5 flex min-h-8 cursor-pointer items-center gap-2 rounded-xl px-2 py-1 squircle text-base text-foreground outline-none data-disabled:cursor-not-allowed data-disabled:pointer-events-none data-highlighted:bg-(--popup-row-highlight) data-popup-open:bg-(--popup-row-highlight) data-inset:ps-8 data-highlighted:text-accent-foreground data-popup-open:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground [&>svg:not(:last-child):not([class*='opacity-'])]:opacity-80 [&_svg]:pointer-events-none [&>svg]:shrink-0",
+         density === "touch" && "min-h-10 sm:min-h-10",
+         className,
+         forcedColorsHighlightClassName,
+diff --git a/apps/web/src/components/ui/select.tsx b/apps/web/src/components/ui/select.tsx
+index c453a081..1cbc0438 100644
+--- a/apps/web/src/components/ui/select.tsx
++++ b/apps/web/src/components/ui/select.tsx
+@@ -147,31 +147,34 @@ function SelectPopup({
+       >
+         <SelectPrimitive.Popup
+           // Electron drag hit-testing ignores z-index; items over a drag region would swallow clicks.
+-          className="origin-(--transform-origin) rounded-lg text-foreground outline-none [-webkit-app-region:no-drag]"
++          className="origin-(--transform-origin) rounded-2xl text-foreground outline-none [-webkit-app-region:no-drag]"
+           data-slot="select-popup"
+           {...props}
+         >
+           <SelectPrimitive.ScrollUpArrow
+-            className="top-0 z-50 flex h-6 w-full cursor-default items-center justify-center before:pointer-events-none before:absolute before:inset-x-px before:top-px before:h-[200%] before:rounded-t-[calc(var(--radius-lg)-1px)] before:bg-linear-to-b before:from-50% before:from-popover"
++            className="top-0 z-50 flex h-6 w-full cursor-default items-center justify-center before:pointer-events-none before:absolute before:inset-x-px before:top-px before:h-[200%] before:rounded-t-[calc(var(--radius-2xl)-1px)] before:bg-linear-to-b before:from-50% before:from-(--popup-surface)"
+             data-slot="select-scroll-up-arrow"
+           >
+             <ChevronUpIcon className="relative size-4.5 sm:size-4" />
+           </SelectPrimitive.ScrollUpArrow>
+           <div
+             className={cn(
+-              "dropdown-glass relative h-full rounded-lg shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)]",
++              "popup-surface panel-edge relative h-full rounded-2xl",
+               matchTriggerWidth && "min-w-(--anchor-width)",
+             )}
+           >
+             <SelectPrimitive.List
+-              className={cn("max-h-(--available-height) overflow-y-auto p-1", className)}
++              className={cn(
++                "max-h-(--available-height) overflow-y-auto rounded-[inherit] p-1 squircle",
++                className,
++              )}
+               data-slot="select-list"
+             >
+               {children}
+             </SelectPrimitive.List>
+           </div>
+           <SelectPrimitive.ScrollDownArrow
+-            className="bottom-0 z-50 flex h-6 w-full cursor-default items-center justify-center before:pointer-events-none before:absolute before:inset-x-px before:bottom-px before:h-[200%] before:rounded-b-[calc(var(--radius-lg)-1px)] before:bg-linear-to-t before:from-50% before:from-popover"
++            className="bottom-0 z-50 flex h-6 w-full cursor-default items-center justify-center before:pointer-events-none before:absolute before:inset-x-px before:bottom-px before:h-[200%] before:rounded-b-[calc(var(--radius-2xl)-1px)] before:bg-linear-to-t before:from-50% before:from-(--popup-surface)"
+             data-slot="select-scroll-down-arrow"
+           >
+             <ChevronDownIcon className="relative size-4.5 sm:size-4" />
+@@ -193,7 +196,7 @@ function SelectItem({
+   return (
+     <SelectPrimitive.Item
+       className={cn(
+-        "flex min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center rounded-sm px-2 py-1 text-base outline-none data-selected:bg-foreground/[0.08] data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
++        "flex min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center rounded-xl px-2 py-1 squircle text-base outline-none data-selected:not-data-highlighted:bg-(--popup-row-selected) data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-(--popup-row-highlight) data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+         className,
+         "forced-colors:data-highlighted:bg-[Highlight]! forced-colors:data-highlighted:text-[HighlightText]! forced-colors:data-highlighted:forced-color-adjust-none forced-colors:data-highlighted:[&_*]:text-[HighlightText]! forced-colors:data-highlighted:[&_[data-slot=kbd]]:bg-transparent!",
+       )}
+diff --git a/apps/web/src/index.css b/apps/web/src/index.css
+index 8f53144a..35d672bc 100644
+--- a/apps/web/src/index.css
++++ b/apps/web/src/index.css
+@@ -212,9 +212,41 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+    default stacks are mirrored in `appearanceFonts.ts`. */
+ @theme {
+   --font-sans:
+-    -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
++    Aspekta, -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
+   --font-mono:
+-    ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
++    "Azeret Mono", ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono",
++    monospace;
++}
++
++/* Bundled typefaces, both SIL OFL 1.1: Aspekta by Ivo Dolenc for the
++   interface and Azeret Mono for code. Variable files cover every weight. */
++@font-face {
++  font-family: Aspekta;
++  src: url("./assets/fonts/AspektaVF.woff2") format("woff2");
++  font-style: normal;
++  font-weight: 100 900;
++  font-display: swap;
++}
++@font-face {
++  font-family: "Azeret Mono";
++  src: url("./assets/fonts/AzeretMono-latin.woff2") format("woff2");
++  font-style: normal;
++  font-weight: 100 900;
++  font-display: swap;
++  unicode-range:
++    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
++    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
++}
++@font-face {
++  font-family: "Azeret Mono";
++  src: url("./assets/fonts/AzeretMono-latin-ext.woff2") format("woff2");
++  font-style: normal;
++  font-weight: 100 900;
++  font-display: swap;
++  unicode-range:
++    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
++    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
++    U+A720-A7FF;
+ }
+ 
+ @theme inline {
+@@ -1325,6 +1357,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+   color-scheme: light;
+   --radius: 0.5rem;
+   --background: var(--color-zinc-25);
++  /* Resolved on the root, so subtrees that re-scope --background (the app
++     sidebar) can still paint the exact main-canvas color. */
++  --app-canvas: var(--background);
+   --app-chrome-background: var(--background);
+   --toolbar-background: var(--app-chrome-background);
+   --toolbar-foreground: var(--foreground);
+@@ -1384,11 +1419,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+   --update-foreground: var(--primary);
+   /* Keep every sidebar primitive on the same light surface hierarchy, including
+      portaled mobile sheets and settings navigation outside the app sidebar. */
+-  --sidebar: var(--color-zinc-50);
++  --sidebar: var(--background);
+   --sidebar-foreground: var(--foreground);
+   --sidebar-muted-foreground: var(--muted-foreground);
+   --sidebar-control-surface: var(--color-zinc-100);
+-  --sidebar-row-hover: var(--color-zinc-25);
++  --sidebar-row-hover: var(--color-zinc-50);
+   --sidebar-row-active: var(--color-white);
+   --sidebar-row-selected: var(--color-white);
+   --sidebar-border: var(--border);
+@@ -1402,31 +1437,32 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+ 
+   @variant dark {
+     color-scheme: dark;
+-    /* The canvas is true black, matching the sidebar. Raised surfaces keep the tone they had
+-       over neutral-950, so cards, popovers, and the composer still lift. Borders and hover
+-       states provide separation without milky gray fills. */
+-    --background: #000;
+-    --surface-raised: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
+-    --foreground: var(--color-neutral-100);
+-    --card: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
+-    --card-foreground: var(--color-neutral-100);
+-    --popover: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
+-    --popover-foreground: var(--color-neutral-100);
++    /* A slightly lifted, faintly blue near-black. Text grays share the tint,
++       and control fills, borders, and inputs mix from a soft blue so buttons
++       carry it too, separating by tone rather than milky gray fills. */
++    --background: oklch(0.16 0.004 264);
++    --control-tint: oklch(0.82 0.06 264);
++    --surface-raised: color-mix(in srgb, var(--background) 97%, var(--color-white));
++    --foreground: oklch(0.97 0.004 264);
++    --card: color-mix(in srgb, var(--background) 97%, var(--color-white));
++    --card-foreground: var(--foreground);
++    --popover: color-mix(in srgb, var(--background) 97%, var(--color-white));
++    --popover-foreground: var(--foreground);
+     --primary: oklch(0.571 0.21 264);
+-    --secondary: --alpha(var(--color-white) / 3%);
+-    --secondary-foreground: var(--color-neutral-100);
+-    --muted: --alpha(var(--color-white) / 3%);
+-    --muted-foreground: var(--color-neutral-400);
+-    --accent: --alpha(var(--color-white) / 4%);
+-    --accent-foreground: var(--color-neutral-100);
++    --secondary: --alpha(var(--control-tint) / 4%);
++    --secondary-foreground: var(--foreground);
++    --muted: --alpha(var(--control-tint) / 4%);
++    --muted-foreground: oklch(0.6 0.012 264);
++    --accent: --alpha(var(--control-tint) / 6%);
++    --accent-foreground: var(--foreground);
+     /* A user turn sits above the composer tone, level with the selected sidebar row. */
+-    --message-surface: color-mix(in srgb, var(--color-neutral-950) 92%, var(--color-white));
++    --message-surface: color-mix(in srgb, var(--background) 92%, var(--color-white));
+     --error: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
+     --error-foreground: var(--color-red-400);
+     --tool-error-icon: #fca5a5;
+     --error-surface: color-mix(in srgb, var(--error) 16%, transparent);
+-    --border: --alpha(var(--color-white) / 8%);
+-    --input: --alpha(var(--color-white) / 11%);
++    --border: --alpha(var(--control-tint) / 7%);
++    --input: --alpha(var(--control-tint) / 10%);
+     --info-foreground: var(--color-blue-400);
+     --read-aloud-block: color-mix(in srgb, var(--info) 22%, transparent);
+     --read-aloud-word: color-mix(in srgb, var(--info) 55%, transparent);
+@@ -1439,12 +1475,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+     --warning-foreground: var(--color-amber-400);
+     --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
+     --update-foreground: var(--color-blue-400);
+-    --sidebar: var(--card);
++    --sidebar: var(--background);
+     --sidebar-control-surface: var(--muted);
+     --sidebar-row-hover: var(--accent);
+     --sidebar-row-active: var(--accent);
+     --sidebar-row-selected: var(--muted);
+-    --sidebar-stage-fade: var(--card);
++    --sidebar-stage-fade: var(--background);
+     --terminal-cursor: rgb(180 203 255);
+     --terminal-selection-background: rgb(180 203 255 / 25%);
+   }
+@@ -1464,28 +1500,28 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+   --muted-foreground: var(--color-zinc-500);
+   --border: var(--color-zinc-200);
+   --input: var(--color-zinc-300);
+-  --sidebar: var(--color-zinc-50);
++  --sidebar: var(--app-canvas);
+   --sidebar-foreground: var(--color-zinc-900);
+   --sidebar-muted-foreground: var(--color-zinc-500);
+   --sidebar-control-surface: var(--color-zinc-100);
+-  --sidebar-row-hover: var(--color-zinc-25);
++  --sidebar-row-hover: var(--color-zinc-50);
+   --sidebar-row-active: var(--color-white);
+   --sidebar-row-selected: var(--color-white);
+   --sidebar-border: var(--color-zinc-200);
+   --sidebar-stage-fade: var(--sidebar);
+ 
+   @variant dark {
+-    --background: #000;
++    --background: var(--app-canvas);
+     --foreground: #f1f3f7;
+-    --card: #000;
++    --card: var(--app-canvas);
+     --card-foreground: var(--foreground);
+-    --accent: #191a1d;
++    --accent: color-mix(in srgb, var(--app-canvas) 94%, var(--color-white));
+     --accent-foreground: #f7f9ff;
+-    --muted: #0a0a0a;
+-    --muted-foreground: #a3a3a3;
+-    --border: rgb(255 255 255 / 8%);
+-    --input: rgb(255 255 255 / 18%);
+-    --sidebar: var(--card);
++    --muted: color-mix(in srgb, var(--app-canvas) 85%, var(--color-black));
++    --muted-foreground: oklch(0.7 0.012 264);
++    --border: --alpha(var(--control-tint) / 8%);
++    --input: --alpha(var(--control-tint) / 16%);
++    --sidebar: var(--app-canvas);
+     --sidebar-foreground: var(--foreground);
+     --sidebar-muted-foreground: var(--muted-foreground);
+     --sidebar-control-surface: var(--muted);
+@@ -1493,9 +1529,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+     --sidebar-row-active: color-mix(in srgb, var(--contrast-foreground) 11%, transparent);
+     --sidebar-row-selected: color-mix(in srgb, var(--contrast-foreground) 7%, transparent);
+     --sidebar-border: var(--border);
+-    --sidebar-stage-fade: var(--card);
+-    /* Row metadata sits a step below read titles (75% white). */
+-    --secondary-label: #8f8f8f;
++    --sidebar-stage-fade: var(--sidebar);
++    /* Row metadata sits a step below read titles (75% white), tinted like the palette. */
++    --secondary-label: oklch(0.645 0.012 264);
+   }
+ }
+ 
+@@ -1809,6 +1845,172 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
+   }
+ }
+ 
++/* Unified surface language: charcoal panels one step off the canvas with a
++   faint top-left sheen, a hairline edge lit from the top-left corner that
++   fades across the surface (panel-edge), superellipse corners (squircle),
++   recessed rail tokens, and darker pressed-in wells for nested controls. */
++:root {
++  --surface-tint: var(--foreground);
++  --panel-surface: color-mix(in srgb, var(--surface-tint) 4%, var(--background));
++  --panel-surface-hover: color-mix(in srgb, var(--surface-tint) 6.5%, var(--background));
++  --panel-surface-active: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
++  --row-surface: color-mix(in srgb, var(--surface-tint) 2.5%, var(--background));
++  --row-surface-hover: color-mix(in srgb, var(--surface-tint) 4.5%, var(--background));
++  --row-surface-active: color-mix(in srgb, var(--surface-tint) 7%, var(--background));
++  --panel-sheen: linear-gradient(
++    135deg,
++    color-mix(in srgb, var(--surface-tint) 3%, transparent),
++    transparent 55%
++  );
++  --panel-edge: color-mix(in srgb, var(--surface-tint) 3.5%, transparent);
++  --panel-edge-gradient: radial-gradient(
++    140% 180% at 0% 0%,
++    color-mix(in srgb, var(--surface-tint) 10%, transparent),
++    color-mix(in srgb, var(--surface-tint) 3.5%, transparent) 38%,
++    color-mix(in srgb, var(--surface-tint) 2%, transparent) 100%
++  );
++  --panel-drop:
++    inset 0 1px 0 0 color-mix(in srgb, var(--color-white) 40%, transparent),
++    0 1px 1px rgb(0 0 0 / 0.03), 0 6px 16px -10px rgb(0 0 0 / 0.08);
++  --panel-well: color-mix(in srgb, var(--surface-tint) 2%, var(--background));
++  --panel-well-shadow:
++    inset 0 1px 2px rgb(0 0 0 / 0.06),
++    inset 0 0 0 1px color-mix(in srgb, var(--surface-tint) 5%, transparent);
++  --panel-glow: radial-gradient(
++    90% 140% at 0% 0%,
++    color-mix(in srgb, var(--primary) 9%, transparent),
++    transparent 70%
++  );
++  --panel-glow-warning: linear-gradient(
++    140deg,
++    color-mix(in srgb, var(--warning) 16%, transparent),
++    color-mix(in srgb, var(--warning) 7%, transparent) 30%,
++    transparent 100%
++  );
++  --panel-edge-warning: radial-gradient(
++    140% 180% at 0% 0%,
++    color-mix(in srgb, var(--warning) 24%, transparent),
++    color-mix(in srgb, var(--warning) 10%, transparent) 38%,
++    color-mix(in srgb, var(--warning) 6%, transparent) 100%
++  );
++  --rail-surface: color-mix(in srgb, var(--surface-tint) 2%, var(--background));
++  --rail-shadow:
++    inset -20px 0 28px -24px rgb(0 0 0 / 0.08), inset -1px 0 2px -1px rgb(0 0 0 / 0.04);
++  --rail-edge: linear-gradient(
++    to bottom,
++    color-mix(in srgb, var(--surface-tint) 6%, transparent),
++    color-mix(in srgb, var(--surface-tint) 1.5%, transparent) 45%,
++    color-mix(in srgb, var(--surface-tint) 0.5%, transparent)
++  );
++  --popup-surface: var(--popover);
++  --popup-edge-gradient: radial-gradient(
++    140% 180% at 0% 0%,
++    color-mix(in srgb, var(--surface-tint) 13%, transparent),
++    color-mix(in srgb, var(--surface-tint) 8%, transparent) 38%,
++    color-mix(in srgb, var(--surface-tint) 7%, transparent) 100%
++  );
++  --popup-drop: 0 1px 2px rgb(0 0 0 / 0.04), 0 16px 40px -18px rgb(0 0 0 / 0.35);
++  --popup-row-selected: color-mix(in srgb, var(--surface-tint) 3%, var(--popover));
++  --popup-row-highlight: color-mix(in srgb, var(--surface-tint) 6%, var(--popover));
++
++  @variant dark {
++    --surface-tint: oklch(0.86 0.05 262);
++    --popup-surface: color-mix(in srgb, var(--surface-tint) 6%, var(--background));
++    --popup-edge-gradient: radial-gradient(
++      140% 180% at 0% 0%,
++      color-mix(in srgb, var(--surface-tint) 14%, transparent),
++      color-mix(in srgb, var(--surface-tint) 6%, transparent) 38%,
++      color-mix(in srgb, var(--surface-tint) 4%, transparent) 100%
++    );
++    --popup-drop:
++      inset 0 1px 0 0 rgb(255 255 255 / 0.03), 0 1px 1px rgb(0 0 0 / 0.3),
++      0 18px 44px -16px rgb(0 0 0 / 0.8);
++    --popup-row-selected: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
++    --popup-row-highlight: color-mix(in srgb, var(--surface-tint) 13%, var(--background));
++    --panel-edge: color-mix(in srgb, var(--surface-tint) 3%, transparent);
++    --panel-edge-gradient: radial-gradient(
++      140% 180% at 0% 0%,
++      color-mix(in srgb, var(--surface-tint) 9%, transparent),
++      color-mix(in srgb, var(--surface-tint) 3%, transparent) 38%,
++      color-mix(in srgb, var(--surface-tint) 1.5%, transparent) 100%
++    );
++    --panel-drop:
++      inset 0 1px 0 0 rgb(255 255 255 / 0.02), 0 1px 1px rgb(0 0 0 / 0.25),
++      0 6px 16px -10px rgb(0 0 0 / 0.5);
++    --panel-well: color-mix(in srgb, var(--background) 80%, var(--color-black));
++    --panel-well-shadow: inset 0 1px 1px rgb(0 0 0 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.025);
++    --rail-shadow:
++      inset -20px 0 28px -24px rgb(0 0 0 / 0.32), inset -1px 0 2px -1px rgb(0 0 0 / 0.2);
++    --rail-edge: linear-gradient(
++      to bottom,
++      color-mix(in srgb, var(--surface-tint) 9%, transparent),
++      color-mix(in srgb, var(--surface-tint) 2%, transparent) 45%,
++      color-mix(in srgb, var(--surface-tint) 1%, transparent)
++    );
++  }
++}
++
++@utility squircle {
++  corner-shape: squircle;
++}
++
++@utility panel-well {
++  background-color: var(--panel-well);
++  box-shadow: var(--panel-well-shadow);
++  corner-shape: squircle;
++}
++
++@utility popup-surface {
++  --panel-edge-gradient: var(--popup-edge-gradient);
++  background-color: color-mix(
++    in srgb,
++    var(--popup-surface) 18%,
++    color-mix(in srgb, var(--popup-surface) var(--glass-opacity), transparent)
++  );
++  background-image: var(--panel-sheen);
++  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
++  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
++  box-shadow: var(--popup-drop);
++  corner-shape: squircle;
++
++  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
++    background-color: var(--popup-surface);
++  }
++}
++
++@utility panel-edge-ring {
++  padding: 1px;
++  background: var(--panel-edge-gradient);
++  -webkit-mask:
++    linear-gradient(#000 0 0) content-box,
++    linear-gradient(#000 0 0);
++  -webkit-mask-composite: xor;
++  mask:
++    linear-gradient(#000 0 0) content-box exclude,
++    linear-gradient(#000 0 0);
++}
++
++@utility panel-edge {
++  &::after {
++    content: "";
++    position: absolute;
++    inset: 0;
++    z-index: 20;
++    border-radius: inherit;
++    corner-shape: squircle;
++    pointer-events: none;
++    padding: 1px;
++    background: var(--panel-edge-gradient);
++    -webkit-mask:
++      linear-gradient(#000 0 0) content-box,
++      linear-gradient(#000 0 0);
++    -webkit-mask-composite: xor;
++    mask:
++      linear-gradient(#000 0 0) content-box exclude,
++      linear-gradient(#000 0 0);
++  }
++}
++
+ /* Recompute contrast wherever a subtree owns its own semantic color palette. */
+ :root,
+ [data-app-sidebar] {
+@@ -2003,6 +2205,14 @@ body {
+   overflow: hidden;
+ }
+ 
++/* index.html colors the body for the boot screen without a layer, which beats
++   the layered base rule. Once this stylesheet loads, the theme's chrome color
++   takes over. */
++html.dark body,
++body {
++  background-color: var(--app-chrome-background);
++}
++
+ #root {
+   height: 100%;
+   width: 100%;
