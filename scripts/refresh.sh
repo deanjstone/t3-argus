@@ -16,6 +16,7 @@ Options:
   --tag <tag>    Target pingdotgg/t3code release tag (e.g. v0.1.19-nightly.20261230.7019)
   --export       Export committed patch stack from .upstream/ into patches/
   --no-install   Skip `vp i` after bumping --tag
+  --force        Discard unexported commits or edits in .upstream/ before bumping --tag
   -h, --help     Show this help
 EOF
 }
@@ -23,6 +24,7 @@ EOF
 new_tag=""
 do_export=0
 no_install=0
+force_reset=0
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -33,6 +35,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     --export) do_export=1; shift ;;
     --no-install) no_install=1; shift ;;
+    --force) force_reset=1; shift ;;
     -h | --help) usage; exit 0 ;;
     *) echo "refresh.sh: unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -49,19 +52,32 @@ export_patches() {
     echo "refresh.sh: $UPSTREAM_DIR does not exist; run scripts/build.sh --prepare-only first" >&2
     exit 1
   fi
+  if [ -d "$UPSTREAM_DIR/.git/rebase-apply" ]; then
+    echo "refresh.sh: refused: a git am session is still in progress in $UPSTREAM_DIR." >&2
+    echo "Finish it with 'git -C $UPSTREAM_DIR am --continue' (or abort with --abort) before exporting." >&2
+    exit 1
+  fi
 
   local commit_count
   commit_count="$(git -C "$UPSTREAM_DIR" rev-list --count "refs/tags/$base_tag..HEAD")"
   mkdir -p "$PATCHES_DIR"
-  find "$PATCHES_DIR" -maxdepth 1 -type f -name '*.patch' -delete
 
   if [ "$commit_count" -eq 0 ]; then
+    find "$PATCHES_DIR" -maxdepth 1 -type f -name '*.patch' -delete
+    record_prepared_head
     echo "t3-argus: no commits above $base_tag; patches/ cleared"
     return 0
   fi
 
+  local tmp_patches
+  tmp_patches="$(mktemp -d)"
+  trap 'rm -rf -- "$tmp_patches"' RETURN
+
   echo "t3-argus: exporting $commit_count patch(es) from $base_tag..HEAD into $PATCHES_DIR..."
-  git -C "$UPSTREAM_DIR" format-patch --no-signature --zero-commit --output-directory "$PATCHES_DIR" "refs/tags/$base_tag..HEAD" >/dev/null
+  git -C "$UPSTREAM_DIR" format-patch --no-signature --zero-commit --output-directory "$tmp_patches" "refs/tags/$base_tag..HEAD" >/dev/null
+  find "$PATCHES_DIR" -maxdepth 1 -type f -name '*.patch' -delete
+  cp -f -- "$tmp_patches"/*.patch "$PATCHES_DIR/"
+  record_prepared_head
   ls -1 "$PATCHES_DIR"/*.patch
 }
 
@@ -79,6 +95,8 @@ sync_overlay_back() {
         if [ -f "$src" ]; then
           mkdir -p "$(dirname "$dst")"
           cp -f -- "$src" "$dst"
+        else
+          rm -f -- "$dst"
         fi
         ;;
     esac
@@ -88,7 +106,7 @@ sync_overlay_back() {
 if [ -n "$new_tag" ]; then
   old_tag="$(read_upstream_tag)"
   echo "t3-argus: bumping UPSTREAM_TAG from $old_tag to $new_tag..."
-  ensure_upstream_checkout "$new_tag" "$old_tag"
+  ensure_upstream_checkout "$new_tag" "$old_tag" "$force_reset"
   printf '%s\n' "$new_tag" >"$REPO_ROOT/UPSTREAM_TAG"
 
   if ! apply_patches; then

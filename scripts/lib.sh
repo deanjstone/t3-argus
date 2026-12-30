@@ -9,6 +9,8 @@ OVERLAY_DIR="$REPO_ROOT/overlay"
 PATCHES_DIR="$REPO_ROOT/patches"
 # shellcheck disable=SC2034 # Used by scripts that source lib.sh
 DIST_DIR="$REPO_ROOT/dist"
+MANAGED_MARKER="$UPSTREAM_DIR/.t3-argus-managed"
+PREPARED_HEAD_FILE="$UPSTREAM_DIR/.t3-argus-prepared-head"
 OVERLAY_MANIFEST="$UPSTREAM_DIR/.t3-argus-overlay-files"
 INSTALL_STAMP="$UPSTREAM_DIR/.t3-argus-installed-tag"
 
@@ -56,6 +58,63 @@ ensure_vp_on_path() {
   esac
 }
 
+ensure_upstream_excludes() {
+  local exclude_file="$UPSTREAM_DIR/.git/info/exclude"
+  if [ -f "$exclude_file" ] && ! grep -qF '.t3-argus-*' "$exclude_file"; then
+    printf '\n# t3-argus harness metadata\n.t3-argus-*\n' >>"$exclude_file"
+  fi
+}
+
+assert_managed_upstream() {
+  if [ -e "$UPSTREAM_DIR" ] && [ ! -f "$MANAGED_MARKER" ]; then
+    echo "t3-argus: refused: $UPSTREAM_DIR does not carry a .t3-argus-managed marker; will not modify or delete an unmanaged checkout." >&2
+    exit 1
+  fi
+}
+
+check_upstream_clean_or_force() {
+  local force="${1:-0}"
+  if [ ! -d "$UPSTREAM_DIR/.git" ]; then
+    return 0
+  fi
+  assert_managed_upstream
+  if [ "$force" = "1" ]; then
+    return 0
+  fi
+
+  local current_head
+  current_head="$(git -C "$UPSTREAM_DIR" rev-parse HEAD 2>/dev/null || true)"
+  if [ -f "$PREPARED_HEAD_FILE" ]; then
+    local prepared_head
+    prepared_head="$(cat "$PREPARED_HEAD_FILE")"
+    if [ -n "$prepared_head" ] && [ "$current_head" != "$prepared_head" ]; then
+      echo "t3-argus: refused: $UPSTREAM_DIR HEAD ($current_head) has unexported commits (prepared HEAD was $prepared_head)." >&2
+      echo "Run scripts/refresh.sh --export to save them, or pass --force to discard." >&2
+      exit 1
+    fi
+  fi
+
+  if [ -n "$(git -C "$UPSTREAM_DIR" status --porcelain --untracked-files=no 2>/dev/null || true)" ]; then
+    echo "t3-argus: refused: $UPSTREAM_DIR has uncommitted changes to tracked files." >&2
+    echo "Commit and run scripts/refresh.sh --export to save them, or pass --force to discard." >&2
+    exit 1
+  fi
+
+  if [ -f "$OVERLAY_MANIFEST" ]; then
+    local rel src dst
+    while IFS= read -r rel; do
+      [ -n "$rel" ] || continue
+      src="$UPSTREAM_DIR/$rel"
+      dst="$OVERLAY_DIR/${rel#apps/web/}"
+      if [ -f "$src" ] && [ -f "$dst" ] && ! cmp -s "$src" "$dst"; then
+        echo "t3-argus: refused: $src has unexported edits compared to $dst." >&2
+        echo "Run scripts/refresh.sh --export to save them, or pass --force to discard." >&2
+        exit 1
+      fi
+    done <"$OVERLAY_MANIFEST"
+  fi
+}
+
 # Remove only files copied by an earlier apply_overlay run (never touches node_modules).
 clean_previous_overlay() {
   if [ -f "$OVERLAY_MANIFEST" ]; then
@@ -70,12 +129,21 @@ clean_previous_overlay() {
 ensure_upstream_checkout() {
   local tag="$1"
   local fetch_extra_tag="${2:-}"
+  local force="${3:-0}"
 
   if [ ! -d "$UPSTREAM_DIR/.git" ]; then
+    if [ -e "$UPSTREAM_DIR" ]; then
+      assert_managed_upstream
+    fi
     echo "t3-argus: cloning $UPSTREAM_REPO_URL at $tag into $UPSTREAM_DIR..."
     mkdir -p "$(dirname "$UPSTREAM_DIR")"
     git clone --depth 1 --branch "$tag" --single-branch "$UPSTREAM_REPO_URL" "$UPSTREAM_DIR"
+    : >"$MANAGED_MARKER"
+  else
+    check_upstream_clean_or_force "$force"
   fi
+
+  ensure_upstream_excludes
 
   # Abort any interrupted git am before resetting.
   if [ -d "$UPSTREAM_DIR/.git/rebase-apply" ]; then
@@ -95,6 +163,11 @@ ensure_upstream_checkout() {
   clean_previous_overlay
   git -C "$UPSTREAM_DIR" checkout --detach --force "refs/tags/$tag" >/dev/null
   git -C "$UPSTREAM_DIR" reset --hard "refs/tags/$tag" >/dev/null
+  record_prepared_head
+}
+
+record_prepared_head() {
+  git -C "$UPSTREAM_DIR" rev-parse HEAD >"$PREPARED_HEAD_FILE"
 }
 
 apply_patches() {
@@ -107,19 +180,17 @@ apply_patches() {
 
   if [ "${#patch_files[@]}" -eq 0 ]; then
     echo "t3-argus: no patches in $PATCHES_DIR"
+    record_prepared_head
     return 0
   fi
 
   echo "t3-argus: applying ${#patch_files[@]} patch(es) via git am -3..."
-  local patch
-  for patch in "${patch_files[@]}"; do
-    echo "  -> $(basename "$patch")"
-    if ! git -C "$UPSTREAM_DIR" -c user.name="t3-argus" -c user.email="t3-argus@local" am -3 "$patch"; then
-      echo "t3-argus: patch failed: $(basename "$patch")" >&2
-      echo "Resolve conflicts in $UPSTREAM_DIR, run 'git -C $UPSTREAM_DIR am --continue', then re-export with scripts/refresh.sh --export." >&2
-      return 1
-    fi
-  done
+  if ! git -C "$UPSTREAM_DIR" -c user.name="t3-argus" -c user.email="t3-argus@local" am -3 "${patch_files[@]}"; then
+    echo "t3-argus: patch series stopped on conflict." >&2
+    echo "Resolve conflicts in $UPSTREAM_DIR, run 'git -C $UPSTREAM_DIR am --continue' until the series finishes, then run scripts/refresh.sh --export." >&2
+    return 1
+  fi
+  record_prepared_head
 }
 
 apply_overlay() {

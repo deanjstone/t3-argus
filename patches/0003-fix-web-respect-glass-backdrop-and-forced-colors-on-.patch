@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t3-argus <t3-argus@local>
+Date: Wed, 30 Dec 2026 19:55:10 +1100
+Subject: [PATCH 3/3] fix(web): respect glass-backdrop and forced-colors on
+ popup-surface
+
+---
+ apps/web/src/index.css | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/apps/web/src/index.css b/apps/web/src/index.css
+index 35d672bc..7485abd1 100644
+--- a/apps/web/src/index.css
++++ b/apps/web/src/index.css
+@@ -1968,14 +1968,17 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
+     color-mix(in srgb, var(--popup-surface) var(--glass-opacity), transparent)
+   );
+   background-image: var(--panel-sheen);
+-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
++  @apply glass-backdrop;
+   box-shadow: var(--popup-drop);
+   corner-shape: squircle;
+ 
+   @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+     background-color: var(--popup-surface);
+   }
++
++  @media (forced-colors: active) {
++    border: 1px solid CanvasText;
++  }
+ }
+ 
+ @utility panel-edge-ring {
