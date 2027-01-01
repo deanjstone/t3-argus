@@ -155,12 +155,16 @@ jobs:
           test -f .upstream/apps/server/dist/bin.mjs
           node .upstream/apps/server/dist/bin.mjs serve --host 127.0.0.1 --port 4173 --base-dir "$RUNNER_TEMP/t3home" --no-browser > "$RUNNER_TEMP/serve.log" 2>&1 &
           serve_pid=$!
-          trap 'kill "$serve_pid" 2>/dev/null || true' EXIT
+          # The server's log carries a one-time pairing token: read it here, never print it, and
+          # redact it from the log before the logs are uploaded.
+          trap 'kill "$serve_pid" 2>/dev/null || true; sed -i -E "s/token(=|%3D)[A-Za-z0-9_-]+/token\\1REDACTED/g" "$RUNNER_TEMP/serve.log" || true' EXIT
           for _ in $(seq 1 60); do
             curl -fsS http://127.0.0.1:4173/.well-known/t3/environment >/dev/null 2>&1 && break
             sleep 1
           done
-          (cd "$smoke_dir" && node smoke.mjs http://127.0.0.1:4173/) > "$RUNNER_TEMP/smoke.log" 2>&1
+          pairing_url="$(sed -nE 's|^Pairing URL: (.*)$|\1|p' "$RUNNER_TEMP/serve.log" | head -n 1)"
+          test -n "$pairing_url"
+          (cd "$smoke_dir" && node smoke.mjs http://127.0.0.1:4173/ "$pairing_url") > "$RUNNER_TEMP/smoke.log" 2>&1
 
       - name: Upload dist for publishing
         if: steps.smoke.outcome == 'success'
