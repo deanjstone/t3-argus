@@ -51,6 +51,11 @@ const skipFirstRunSetup = async (page) => {
   }
 };
 
+// App rail entries are icon buttons named by aria-label; the sidebar lists the same entries as text.
+// Either one counts as the entry being there.
+const navEntry = (page, name) =>
+  page.getByLabel(name, { exact: true }).or(page.getByText(name, { exact: true }));
+
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
@@ -65,15 +70,15 @@ try {
   }
   await page.goto(baseUrl, { waitUntil: "load", timeout: 60_000 });
   await skipFirstRunSetup(page);
-  await expectVisible(page, "app loads and shows the app rail Dashboard entry", page.getByText("Dashboard", { exact: true }));
-  await expectVisible(page, "sidebar renders the Threads entry", page.getByText("Threads", { exact: true }));
+  await expectVisible(page, "app loads and shows the app rail Dashboard entry", navEntry(page, "Dashboard"));
+  await expectVisible(page, "sidebar renders the Threads entry", navEntry(page, "Threads"));
 
   await page.goto(new URL("/dashboard", baseUrl).toString(), { waitUntil: "load", timeout: 60_000 });
   await expectRoute(page, "Dashboard route opens", /\/dashboard/);
 
   await page.goto(baseUrl, { waitUntil: "load", timeout: 60_000 });
   await skipFirstRunSetup(page);
-  await page.getByText("Settings", { exact: true }).first().click();
+  await navEntry(page, "Settings").first().click();
   await expectRoute(page, "Settings route opens after the rail click", /\/settings/);
 } finally {
   await browser.close();
