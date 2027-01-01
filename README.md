@@ -29,6 +29,8 @@ Standalone custom frontend overlay and patch harness for [T3 Code](https://githu
 
    Pass `--check` to also run `vp run check` before building, or `--clean` to rebuild from a fresh `.upstream/` checkout.
 
+   `build.sh` refuses to start when `MemAvailable` is below 2000 MB. Pass `--allow-low-memory` to override it. Agents do not build on the laptop: see [AGENTS.md](AGENTS.md) and read the CI build instead.
+
 2. In T3 Code desktop, open **View → Use Custom Frontend…** (on Windows/Linux, tap **Alt** to show the menu).
 3. Paste the absolute path to this repo's `dist/` directory (or choose **Browse…**), then choose **Trust and Use**.
    - Existing connections, preferences, and T3 Connect sign-in stay intact (`VITE_HTTP_URL`, `VITE_WS_URL`, and `.env` are left untouched).
