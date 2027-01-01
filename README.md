@@ -35,6 +35,19 @@ Standalone custom frontend overlay and patch harness for [T3 Code](https://githu
    - T3 Code watches `dist/` and reloads automatically when rebuilt.
 4. To switch back at any time, choose **View → Restore Bundled Frontend**.
 
+## Get a ready-made build (Windows, no build tools)
+
+CI builds `dist/` on a GitHub-hosted runner for every PR and every push to `main`, and uploads it as a workflow artifact named `t3-argus-<upstream tag>-<commit>`. The artifact keeps the upstream tag in its name; it must match the version shown in **About T3 Code**.
+
+1. On GitHub, open the [Build workflow runs](https://github.com/deanjstone/t3-argus/actions/workflows/build.yml) and pick the run for the commit you want.
+2. Download the artifact with the GitHub CLI, or from the run page:
+
+   ```powershell
+   gh run download <run-id> -R deanjstone/t3-argus -n <artifact-name> -D $HOME\t3-argus-dist
+   ```
+
+3. Check that `index.html` sits at the root of the folder you downloaded, then follow steps 2 to 4 above, pointing **Use Custom Frontend…** at that folder.
+
 ## Live development workflow
 
 For hot module replacement while editing:
