@@ -5,6 +5,7 @@ import { useGT } from "gt-react";
 import {
   ChartNoAxesColumnIcon,
   GiftIcon,
+  GlobeIcon,
   LayoutGridIcon,
   MessageSquareIcon,
   SettingsIcon,
@@ -15,6 +16,7 @@ import { memo, useEffect } from "react";
 
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { useThreadRouteRef } from "../../hooks/useThreadRouteTarget";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
 import { hasMcpFailuresAtom } from "../../state/presentation";
@@ -23,6 +25,12 @@ import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
+import {
+  COOKOUT_BOARD_ADDRESS_KEY,
+  readStoredItem,
+  resolveCookoutBoardAddress,
+  useOpenCookoutBoard,
+} from "./cookoutBoard";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { isAppModalPage, isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 
@@ -76,6 +84,9 @@ function useAppNavItems(): { primary: AppNavItem[]; secondary: AppNavItem[] } {
   const [hiddenEntries] = useHiddenNavigationEntries();
   const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
   const isWrappedUnopened = useWrappedUnopened();
+  const cookoutAddress = resolveCookoutBoardAddress(readStoredItem(COOKOUT_BOARD_ADDRESS_KEY));
+  const openThreadRef = useThreadRouteRef();
+  const openCookoutBoard = useOpenCookoutBoard(cookoutAddress ?? "", openThreadRef);
 
   const primary: AppNavItem[] = [
     {
@@ -121,6 +132,14 @@ function useAppNavItems(): { primary: AppNavItem[]; secondary: AppNavItem[] } {
   });
 
   const secondary: AppNavItem[] = [];
+  if (cookoutAddress !== null) {
+    secondary.push({
+      key: "cookout",
+      icon: <GlobeIcon />,
+      label: gt`Cookout`,
+      onClick: openCookoutBoard,
+    });
+  }
   if (!hiddenEntries.includes("usage")) {
     secondary.push({
       key: "usage",
