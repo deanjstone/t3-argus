@@ -48,6 +48,18 @@ CI builds `dist/` on a GitHub-hosted runner for every PR and every push to `main
 
 3. Check that `index.html` sits at the root of the folder you downloaded, then follow steps 2 to 4 above, pointing **Use Custom Frontend…** at that folder.
 
+## Cookout board button (optional)
+
+The app rail shows a **Cookout** button when a board address is set on this machine. It opens the board in the built-in browser of the open thread, else the last thread that was open. It never creates a thread; with no thread it uses the normal browser.
+
+Set the address once in the T3 Code frontend's developer console (no key or token goes here):
+
+```js
+localStorage.setItem("t3argus:cookout-board-address", "https://<your board address>");
+```
+
+Remove it with `localStorage.removeItem("t3argus:cookout-board-address")`. Only `http` and `https` addresses are accepted; any other value hides the button.
+
 ## Live development workflow
 
 For hot module replacement while editing:
