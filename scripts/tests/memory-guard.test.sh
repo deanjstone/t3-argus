@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Tests for check_memory_headroom in scripts/lib.sh: build.sh refuses a local build when memory is short.
+# shellcheck disable=SC2031 # The tests set env vars inside $(...) on purpose; the subshell value is the test input.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
