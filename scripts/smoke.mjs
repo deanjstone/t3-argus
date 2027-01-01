@@ -37,6 +37,17 @@ const expectRoute = async (page, description, pattern) => {
   }
 };
 
+// A fresh server opens on agent setup. Choosing "Start without an agent" is the way past it that a
+// person takes; the shell checks below run only after it.
+const chooseStartWithoutAgent = async (page) => {
+  const option = page.getByText("Start without an agent", { exact: true }).first();
+  const appeared = await option.waitFor({ state: "visible", timeout: 15_000 }).then(() => true, () => false);
+  if (appeared) {
+    await option.click();
+    console.log("ok: chose Start without an agent on first run");
+  }
+};
+
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
@@ -50,6 +61,7 @@ try {
     await page.waitForTimeout(3_000);
   }
   await page.goto(baseUrl, { waitUntil: "load", timeout: 60_000 });
+  await chooseStartWithoutAgent(page);
   await expectVisible(page, "app loads and shows the app rail Dashboard entry", page.getByText("Dashboard", { exact: true }));
   await expectVisible(page, "sidebar renders the Threads entry", page.getByText("Threads", { exact: true }));
 
@@ -57,6 +69,7 @@ try {
   await expectRoute(page, "Dashboard route opens", /\/dashboard/);
 
   await page.goto(baseUrl, { waitUntil: "load", timeout: 60_000 });
+  await chooseStartWithoutAgent(page);
   await page.getByText("Settings", { exact: true }).first().click();
   await expectRoute(page, "Settings route opens after the rail click", /\/settings/);
 } finally {
