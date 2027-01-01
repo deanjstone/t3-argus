@@ -7,7 +7,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$REPO_ROOT/scripts/lib.sh"
 
 echo "t3-argus check: shellcheck..."
-shellcheck -x -P "$REPO_ROOT" "$REPO_ROOT"/scripts/*.sh
+shellcheck -x -P "$REPO_ROOT" "$REPO_ROOT"/scripts/*.sh "$REPO_ROOT"/scripts/tests/*.sh
 
 tag="$(read_upstream_tag)"
 echo "t3-argus check: UPSTREAM_TAG=$tag"
@@ -22,5 +22,9 @@ trap 'rm -rf -- "$tmp_upstream"' EXIT
 
 echo "t3-argus check: verifying clean patch + overlay application at $tag..."
 T3_ARGUS_UPSTREAM_DIR="$tmp_upstream/upstream" bash "$REPO_ROOT/scripts/build.sh" --prepare-only
+
+echo "t3-argus check: release script tests..."
+bash "$REPO_ROOT/scripts/tests/release-plan.test.sh"
+bash "$REPO_ROOT/scripts/tests/failure-report.test.sh"
 
 echo "t3-argus check: PASS"
