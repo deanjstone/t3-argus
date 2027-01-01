@@ -1,11 +1,14 @@
 // Fixed browser smoke test for a built t3-argus frontend. Fixed assertions only: no model judges a screenshot.
-// usage: node smoke.mjs <base-url>
+// usage: node smoke.mjs <base-url> [pairing-url]
+// The pairing URL is the one the T3 server prints at startup; opening it signs this browser in,
+// as a person would. Without it the app shows its sign-in screen and the checks cannot pass.
 // Run from a directory where `playwright` is installed (the release workflow copies this file there).
 import { chromium } from "playwright";
 
 const baseUrl = process.argv[2];
+const pairingUrl = process.argv[3];
 if (!baseUrl) {
-  console.error("usage: node smoke.mjs <base-url>");
+  console.error("usage: node smoke.mjs <base-url> [pairing-url]");
   process.exit(2);
 }
 
@@ -19,6 +22,8 @@ const expectVisible = async (page, description, locator) => {
   } catch {
     failures.push(description);
     console.error(`FAIL: ${description}`);
+    const visibleText = await page.evaluate(() => document.body.innerText).catch(() => "");
+    console.error(`  page text: ${visibleText.slice(0, 500).replace(/\s+/g, " ")}`);
   }
 };
 
@@ -40,6 +45,10 @@ try {
   });
   page.on("pageerror", (error) => consoleErrors.push(String(error)));
 
+  if (pairingUrl) {
+    await page.goto(pairingUrl, { waitUntil: "load", timeout: 60_000 });
+    await page.waitForTimeout(3_000);
+  }
   await page.goto(baseUrl, { waitUntil: "load", timeout: 60_000 });
   await expectVisible(page, "app loads and shows the app rail Dashboard entry", page.getByText("Dashboard", { exact: true }));
   await expectVisible(page, "sidebar renders the Threads entry", page.getByText("Threads", { exact: true }));
