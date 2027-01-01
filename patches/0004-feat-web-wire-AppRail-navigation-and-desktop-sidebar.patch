@@ -43,13 +43,11 @@ index b601cf3f..6e84a13f 100644
          data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
          data-window-fullscreen={isWindowFullscreen ? "" : undefined}
          storageKey="chat_thread_sidebar_open"
-@@ -498,6 +502,9 @@ export function AppSidebarLayout({
+@@ -498,6 +502,7 @@ export function AppSidebarLayout({
          {showSidebar ? (
            <>
              <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
-+            {appNavVariant === "menu" ? null : (
-+              <AppRail seamless={appNavVariant === "seamless"} />
-+            )}
++            {appNavVariant === "menu" ? null : <AppRail seamless={appNavVariant === "seamless"} />}
              <Sidebar
                side="left"
                collapsible="offcanvas"
