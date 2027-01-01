@@ -41,7 +41,7 @@ jobs:
           fi
           # Path-like strings are reported, not failed: upstream's own source and source maps carry example paths
           # such as /home/web_user and C:\Users\. The owner's machine paths cannot be named in this public repo.
-          grep -rIoE '/(home|Users)/[A-Za-z0-9._-]+|/mnt/[a-z]/|[Cc]:[\\\\/]{1,2}Users[\\\\/]' dist | sort | uniq -c | sort -rn | head -30 || true
+          grep -rIoE '/[h]ome/[A-Za-z0-9._-]+|/[U]sers/[A-Za-z0-9._-]+|/mnt/[a-z]/|[Cc]:[\\\\/]{1,2}[U]sers[\\\\/]' dist | sort | uniq -c | sort -rn | head -30 || true
           test -f dist/index.html
 
       - name: Name the artifact with the upstream tag and this commit
