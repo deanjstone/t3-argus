@@ -79,6 +79,33 @@ scripts/refresh.sh --export
 scripts/build.sh --check
 ```
 
+## Scheduled release builds
+
+`.github/workflows/release.yml` runs every 6 hours (`17 */6 * * *`) on GitHub-hosted runners. Upstream cut 2 to 4 nightlies a day in late December 2026, so a 6-hour poll sees each one within 6 hours. Builds are not measured yet; the job allows 45 minutes.
+
+**Runs by itself, with no model:**
+
+1. Lists upstream tags and this repo's release and failure records, then `scripts/release-plan.sh` picks the newest nightly. Nothing newer, or one already built or failed under the same patches (`scripts/patch-digest.sh`), stops the run.
+2. Fetches the pinned tag and the new tag, so `git am -3` has the old blobs (`T3_ARGUS_BASE_TAG`). The new tag goes into `UPSTREAM_TAG` on the runner only; nothing is committed.
+3. Applies patches and overlay, runs `scripts/check.sh`, `scripts/build.sh --check` and `scripts/smoke.mjs` (fixed assertions: app rail, sidebar, Dashboard, Settings, no console errors).
+4. **Pass:** publishes release `t3-argus-<upstream tag>-<digest>` with `t3-argus-dist-<tag>.tar.gz`, `SHA256SUMS` and the upstream commit. Keeps the last five.
+5. **Fail:** opens one issue titled `t3-argus: scheduled release build failing`, or edits it. It lists the failing step, the patch, the conflict text and upstream commits that touched the file since the last good tag. Nothing is published for a failed tag.
+
+**Needs a person:**
+
+- Reading a failure issue and deciding the fix (a refresh of the patches with `scripts/refresh.sh --tag`, or an overlay change).
+- Installing the frontend on a machine (installer not yet written; see below).
+
+Local tests: `scripts/tests/release-plan.test.sh` and `scripts/tests/failure-report.test.sh`, both run by `scripts/check.sh`.
+
+### What T3 does when the installed version moves ahead of the custom frontend
+
+- The desktop app loads the saved folder; it does not check that the folder matches the installed version ([custom frontends](https://github.com/pingdotgg/t3code/blob/main/docs/user/custom-frontends.md), "Switch back or recover").
+- If the saved folder is missing, or its identity changes at startup, the app opens the bundled frontend. The View menu still shows the saved source.
+- Upstream says older frontends need a rebuild from a version that supports desktop defaults.
+- The installed version is not read from `apps/desktop/package.json`: it reads `0.1.18` while the pinned tag is `v0.1.19-nightly…`. The About-box source is not yet identified.
+- Safe state for the gap: **View → Restore Bundled Frontend** until a build for the installed tag exists.
+
 ## Stream 1 features
 
 - **Typography & surfaces** (ported from MIT-licensed code in [DominikScholz/dscode](https://github.com/DominikScholz/dscode); retains T3 Code's own icons and wordmark):
