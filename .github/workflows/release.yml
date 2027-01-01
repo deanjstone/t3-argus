@@ -1,0 +1,316 @@
+name: Release build
+
+# Scheduled, no model. Builds each newer upstream nightly, publishes a release when it passes,
+# and opens or updates one failure issue when it does not. No agent is involved.
+#
+# Schedule: upstream cut 2 to 4 nightlies a day (late December 2026: about every 6 to 8 hours),
+# so a 6-hour poll sees each new tag within 6 hours. A run with nothing new ends in seconds.
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-build
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      decision: ${{ steps.plan.outputs.decision }}
+      tag: ${{ steps.plan.outputs.tag }}
+      base: ${{ steps.plan.outputs.base }}
+      digest: ${{ steps.plan.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read upstream nightly tags and this repo's record
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          runner_dir="$RUNNER_TEMP/plan"
+          mkdir -p "$runner_dir"
+          base="$(tr -d '[:space:]' < UPSTREAM_TAG)"
+          digest="$(bash scripts/patch-digest.sh)"
+
+          git ls-remote --tags --refs https://github.com/pingdotgg/t3code.git \
+            | sed -E 's|^[0-9a-f]+[[:space:]]+refs/tags/||' > "$runner_dir/candidates.txt"
+
+          # Built: release tags t3-argus-<upstream tag>-<digest>.
+          gh release list --limit 100 --json tagName --jq '.[].tagName' \
+            | sed -nE 's/^t3-argus-(.+)-([0-9a-f]{12})$/\1 \2 built/p' > "$runner_dir/known.txt"
+
+          # Failed: the one open failure issue carries a machine marker per failed build.
+          gh issue list --state open --search 'in:title "t3-argus: scheduled release build failing"' \
+            --json body --jq '.[].body' \
+            | sed -nE 's/^<!-- t3-argus-failure: (.+) ([0-9a-f]{12}) failed:(.+) -->$/\1 \2 failed:\3/p' >> "$runner_dir/known.txt" || true
+
+          decision="$(bash scripts/release-plan.sh --current "$base" --candidates "$runner_dir/candidates.txt" \
+            --known "$runner_dir/known.txt" --digest "$digest")"
+          echo "plan: $decision"
+          echo "$decision" >> "$GITHUB_STEP_SUMMARY"
+
+          case "$decision" in
+            build\ *)
+              tag="${decision#build }"
+              echo "decision=build" >> "$GITHUB_OUTPUT"
+              echo "tag=$tag" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "decision=none" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.decision == 'build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      BASE: ${{ needs.plan.outputs.base }}
+      NODE_OPTIONS: --max-old-space-size=4096
+    outputs:
+      apply: ${{ steps.apply.outcome }}
+      check: ${{ steps.check.outcome }}
+      build: ${{ steps.build.outcome }}
+      smoke: ${{ steps.smoke.outcome }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version: "24"
+          cache: false
+          run-install: false
+
+      - name: Point the build at the new tag (not committed)
+        run: printf '%s\n' "$TAG" > UPSTREAM_TAG
+
+      - name: Apply patches and overlay
+        id: apply
+        continue-on-error: true
+        env:
+          T3_ARGUS_BASE_TAG: ${{ env.BASE }}
+        run: bash scripts/build.sh --prepare-only > "$RUNNER_TEMP/apply.log" 2>&1
+
+      - name: Repository check
+        id: check
+        if: steps.apply.outcome == 'success'
+        continue-on-error: true
+        env:
+          T3_ARGUS_BASE_TAG: ${{ env.BASE }}
+        run: bash scripts/check.sh > "$RUNNER_TEMP/check.log" 2>&1
+
+      - name: Build with the full upstream check
+        id: build
+        if: steps.check.outcome == 'success'
+        continue-on-error: true
+        env:
+          T3_ARGUS_BASE_TAG: ${{ env.BASE }}
+        run: bash scripts/build.sh --check > "$RUNNER_TEMP/build.log" 2>&1
+
+      - name: Drop source maps and refuse tokens in dist
+        if: steps.build.outcome == 'success'
+        run: |
+          find dist -name '*.map' -delete
+          tokens="$(grep -rIoE 'ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(ant|proj)-[A-Za-z0-9_-]{20,}' dist || true)"
+          if [ -n "$tokens" ]; then
+            echo "dist contains a token-like string" >&2
+            exit 1
+          fi
+          test -f dist/index.html
+
+      - name: Smoke test the build
+        id: smoke
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          smoke_dir="$RUNNER_TEMP/smoke"
+          mkdir -p "$smoke_dir"
+          cp scripts/smoke.mjs "$smoke_dir/"
+          (cd "$smoke_dir" && npm init -y >/dev/null && npm install --silent playwright@1.49.1 && npx playwright install --with-deps chromium)
+          npx --yes serve -s dist -l 4173 > "$RUNNER_TEMP/serve.log" 2>&1 &
+          serve_pid=$!
+          trap 'kill "$serve_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            curl -fsS http://localhost:4173/ >/dev/null 2>&1 && break
+            sleep 1
+          done
+          (cd "$smoke_dir" && node smoke.mjs http://localhost:4173/) > "$RUNNER_TEMP/smoke.log" 2>&1
+
+      - name: Upload dist for publishing
+        if: steps.smoke.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: t3-argus-dist-${{ env.TAG }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload logs for the failure report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t3-argus-logs-${{ env.TAG }}
+          path: ${{ runner.temp }}/*.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Fail the run unless every step passed
+        if: always()
+        run: test "${{ steps.apply.outcome }}" = "success" && test "${{ steps.check.outcome }}" = "success" && test "${{ steps.build.outcome }}" = "success" && test "${{ steps.smoke.outcome }}" = "success"
+
+  publish:
+    needs: [plan, build]
+    if: needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      DIGEST: ${{ needs.plan.outputs.digest }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: t3-argus-dist-${{ env.TAG }}
+          path: dist
+
+      - name: Package dist with checksum and the upstream commit
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/release"
+          mkdir -p "$work"
+          asset="t3-argus-dist-${TAG}.tar.gz"
+          tar -czf "$work/$asset" -C dist .
+          (cd "$work" && sha256sum "$asset" > SHA256SUMS)
+          upstream_commit="$(git ls-remote https://github.com/pingdotgg/t3code.git "refs/tags/${TAG}^{}" | cut -f1)"
+          cat > "$work/notes.md" <<NOTES
+          Custom T3 Code frontend built from upstream \`${TAG}\` (commit \`${upstream_commit}\`) with this repo at \`${GITHUB_SHA}\`.
+
+          Patch digest: \`${DIGEST}\`
+          Checksum: see \`SHA256SUMS\`. Installers read the tag from the release name and refuse a mismatch.
+          NOTES
+          echo "$work" > "$RUNNER_TEMP/work-dir"
+          echo "$asset" > "$RUNNER_TEMP/asset-name"
+
+      - name: Create the release
+        run: |
+          set -euo pipefail
+          work="$(cat "$RUNNER_TEMP/work-dir")"
+          asset="$(cat "$RUNNER_TEMP/asset-name")"
+          gh release create "t3-argus-${TAG}-${DIGEST}" \
+            --title "t3-argus ${TAG} (${DIGEST})" \
+            --notes-file "$work/notes.md" \
+            --target "$GITHUB_SHA" \
+            --latest=false \
+            "$work/$asset" "$work/SHA256SUMS"
+
+      - name: Keep the last five builds
+        run: |
+          set -euo pipefail
+          gh release list --limit 200 --json tagName --jq '.[].tagName' \
+            | grep -E '^t3-argus-' \
+            | tail -n +6 \
+            | while IFS= read -r old_tag; do
+                gh release delete "$old_tag" --cleanup-tag --yes
+              done
+
+  report-failure:
+    needs: [plan, build]
+    if: always() && needs.plan.outputs.decision == 'build' && needs.build.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      BASE: ${{ needs.plan.outputs.base }}
+      DIGEST: ${{ needs.plan.outputs.digest }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: t3-argus-logs-${{ env.TAG }}
+          path: logs
+        continue-on-error: true
+
+      - name: Write the failure facts by script
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/failure"
+          mkdir -p "$work"
+          logs="logs"
+          step="build"
+          log_file="$logs/build.log"
+          if [ "${{ needs.build.outputs.apply }}" != "success" ]; then
+            step="apply patches"; log_file="$logs/apply.log"
+          elif [ "${{ needs.build.outputs.check }}" != "success" ]; then
+            step="check"; log_file="$logs/check.log"
+          elif [ "${{ needs.build.outputs.smoke }}" != "success" ] && [ "${{ needs.build.outputs.build }}" = "success" ]; then
+            step="smoke test"; log_file="$logs/smoke.log"
+          fi
+          if [ ! -f "$log_file" ]; then
+            printf 'No log was captured for step: %s\n' "$step" > "$work/detail.txt"
+          else
+            grep -E 'CONFLICT|error|Error|patch failed|Patch failed|FAIL|failed' "$log_file" | head -n 200 > "$work/detail.txt" || true
+          fi
+
+          patch="(none: the step does not name a patch)"
+          if [ "$step" = "apply patches" ]; then
+            index="$(sed -nE 's/.*Patch failed at ([0-9]+).*/\1/p' "$log_file" | head -n 1 || true)"
+            if [ -n "$index" ]; then
+              patch="$(find patches -maxdepth 1 -name '*.patch' | sort | sed -n "${index}p" | xargs -r basename)"
+            fi
+          fi
+
+          failed_file="$(sed -nE 's/^error: patch failed: ([^:]+)(:[0-9]+)?$/\1/p' "$log_file" 2>/dev/null | head -n 1 || true)"
+          : > "$work/commits.txt"
+          if [ -n "$failed_file" ]; then
+            git clone --quiet --filter=blob:none --no-checkout https://github.com/pingdotgg/t3code.git "$work/upstream"
+            git -C "$work/upstream" fetch --quiet --tags origin
+            git -C "$work/upstream" log --oneline "refs/tags/$BASE..refs/tags/$TAG" -- "apps/web/${failed_file#apps/web/}" > "$work/commits.txt" || true
+          fi
+
+          bash scripts/failure-report.sh --tag "$TAG" --step "$step" --patch "$patch" \
+            --detail-file "$work/detail.txt" --commits-file "$work/commits.txt" \
+            --digest "$DIGEST" --last-good "$BASE" > "$work/body.md"
+          echo "$work/body.md" > "$RUNNER_TEMP/body-path"
+
+      - name: Open the failure issue, or update the open one
+        run: |
+          set -euo pipefail
+          body="$(cat "$RUNNER_TEMP/body-path")"
+          title="t3-argus: scheduled release build failing"
+          number="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number' || true)"
+          if [ -n "$number" ] && [ "$number" != "null" ]; then
+            gh issue edit "$number" --body-file "$body"
+            echo "updated issue $number" >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh issue create --title "$title" --body-file "$body" --label type:build --label mode:afk --label wave:w1
+            echo "opened a new failure issue" >> "$GITHUB_STEP_SUMMARY"
+          fi
