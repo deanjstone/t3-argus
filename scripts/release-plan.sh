@@ -9,7 +9,7 @@
 #   --digest      digest of patches/ and overlay/ this run would build with
 #
 # Prints one line and exits 0:
-#   build <tag>                      a newer nightly with no record under this digest
+#   build <tag>                      the newest nightly (newer, or the pinned tag repaired) with no record under this digest
 #   none <reason>                    nothing to do
 # Exits 2 on bad arguments or unreadable input.
 set -euo pipefail
@@ -51,14 +51,14 @@ done
 nightly_pattern='^v[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]+\.[0-9]+$'
 
 newest="$(grep -E "$nightly_pattern" "$candidates_file" | sort -V | tail -n 1 || true)"
-newest_is_newer=0
-if [ -n "$newest" ] && [ "$newest" != "$current" ]; then
+newest_is_current_or_newer=0
+if [ -n "$newest" ]; then
   highest="$(printf '%s\n%s\n' "$current" "$newest" | sort -V | tail -n 1)"
-  [ "$highest" = "$newest" ] && newest_is_newer=1
+  [ "$highest" = "$newest" ] && newest_is_current_or_newer=1
 fi
 
-if [ "$newest_is_newer" = "0" ]; then
-  echo "none no newer nightly than $current"
+if [ "$newest_is_current_or_newer" = "0" ]; then
+  echo "none no nightly at or above $current"
   exit 0
 fi
 
