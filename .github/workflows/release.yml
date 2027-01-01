@@ -137,24 +137,30 @@ jobs:
           fi
           test -f dist/index.html
 
-      - name: Smoke test the build
+      - name: Smoke test the build against the real T3 server
         id: smoke
         if: steps.build.outcome == 'success'
         continue-on-error: true
+        env:
+          T3_ARGUS_BASE_TAG: ${{ env.BASE }}
         run: |
           set -euo pipefail
           smoke_dir="$RUNNER_TEMP/smoke"
           mkdir -p "$smoke_dir"
           cp scripts/smoke.mjs "$smoke_dir/"
           (cd "$smoke_dir" && npm init -y >/dev/null && npm install --silent playwright@1.49.1 && npx playwright install --with-deps chromium)
-          npx --yes serve -s dist -l 4173 > "$RUNNER_TEMP/serve.log" 2>&1 &
+          # The frontend needs its T3 server: the app fetches /.well-known/t3/environment and the
+          # session state from it before it renders the shell. A static file server cannot answer those.
+          (cd .upstream && NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=1536}" vp run --filter t3 build > "$RUNNER_TEMP/server-build.log" 2>&1)
+          test -f .upstream/apps/server/dist/bin.mjs
+          node .upstream/apps/server/dist/bin.mjs serve --host 127.0.0.1 --port 4173 --base-dir "$RUNNER_TEMP/t3home" --no-browser > "$RUNNER_TEMP/serve.log" 2>&1 &
           serve_pid=$!
           trap 'kill "$serve_pid" 2>/dev/null || true' EXIT
-          for _ in $(seq 1 30); do
-            curl -fsS http://localhost:4173/ >/dev/null 2>&1 && break
+          for _ in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:4173/.well-known/t3/environment >/dev/null 2>&1 && break
             sleep 1
           done
-          (cd "$smoke_dir" && node smoke.mjs http://localhost:4173/) > "$RUNNER_TEMP/smoke.log" 2>&1
+          (cd "$smoke_dir" && node smoke.mjs http://127.0.0.1:4173/) > "$RUNNER_TEMP/smoke.log" 2>&1
 
       - name: Upload dist for publishing
         if: steps.smoke.outcome == 'success'
