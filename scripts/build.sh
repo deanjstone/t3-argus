@@ -48,7 +48,9 @@ if [ "$clean_first" = "1" ]; then
   rm -rf -- "$UPSTREAM_DIR" "$DIST_DIR"
 fi
 
-ensure_upstream_checkout "$tag" "" "$force_reset"
+# T3_ARGUS_BASE_TAG names the tag the patches were made against. Fetching it lets `git am -3`
+# find the old blobs; without it a shallow checkout of $tag reports false conflicts.
+ensure_upstream_checkout "$tag" "${T3_ARGUS_BASE_TAG:-}" "$force_reset"
 apply_patches
 apply_overlay
 

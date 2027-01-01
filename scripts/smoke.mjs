@@ -1,0 +1,59 @@
+// Fixed browser smoke test for a built t3-argus frontend. Fixed assertions only: no model judges a screenshot.
+// usage: node smoke.mjs <base-url>
+// Run from a directory where `playwright` is installed (the release workflow copies this file there).
+import { chromium } from "playwright";
+
+const baseUrl = process.argv[2];
+if (!baseUrl) {
+  console.error("usage: node smoke.mjs <base-url>");
+  process.exit(2);
+}
+
+const consoleErrors = [];
+const failures = [];
+
+const expectVisible = async (page, description, locator) => {
+  try {
+    await locator.first().waitFor({ state: "visible", timeout: 30_000 });
+    console.log(`ok: ${description}`);
+  } catch {
+    failures.push(description);
+    console.error(`FAIL: ${description}`);
+  }
+};
+
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage();
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  page.on("pageerror", (error) => consoleErrors.push(String(error)));
+
+  await page.goto(baseUrl, { waitUntil: "load", timeout: 60_000 });
+  await expectVisible(page, "app loads and shows the app rail Dashboard entry", page.getByText("Dashboard", { exact: true }));
+  await expectVisible(page, "sidebar renders the Threads entry", page.getByText("Threads", { exact: true }));
+
+  await page.goto(new URL("/dashboard", baseUrl).toString(), { waitUntil: "load", timeout: 60_000 });
+  await expectVisible(page, "Dashboard route renders", page.getByText("Dashboard", { exact: true }));
+
+  await page.goto(baseUrl, { waitUntil: "load", timeout: 60_000 });
+  await page.getByText("Settings", { exact: true }).first().click();
+  await expectVisible(page, "Settings renders after navigation", page.getByText("Settings", { exact: true }));
+} finally {
+  await browser.close();
+}
+
+if (consoleErrors.length > 0) {
+  failures.push("no console errors");
+  console.error(`FAIL: ${consoleErrors.length} console error(s):`);
+  for (const text of consoleErrors) console.error(`  ${text}`);
+} else {
+  console.log("ok: no console errors");
+}
+
+if (failures.length > 0) {
+  console.error(`smoke: ${failures.length} failure(s)`);
+  process.exit(1);
+}
+console.log("smoke: PASS");
