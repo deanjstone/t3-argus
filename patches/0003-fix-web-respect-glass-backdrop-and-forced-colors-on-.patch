@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: t3-argus <t3-argus@local>
 Date: Wed, 30 Dec 2026 19:55:10 +1100
-Subject: [PATCH 3/3] fix(web): respect glass-backdrop and forced-colors on
+Subject: [PATCH 3/6] fix(web): respect glass-backdrop and forced-colors on
  popup-surface
 
 ---
@@ -9,10 +9,10 @@ Subject: [PATCH 3/3] fix(web): respect glass-backdrop and forced-colors on
  1 file changed, 5 insertions(+), 2 deletions(-)
 
 diff --git a/apps/web/src/index.css b/apps/web/src/index.css
-index 35d672bc..7485abd1 100644
+index 951986ae..85abc0f0 100644
 --- a/apps/web/src/index.css
 +++ b/apps/web/src/index.css
-@@ -1968,14 +1968,17 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
+@@ -1973,14 +1973,17 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
      color-mix(in srgb, var(--popup-surface) var(--glass-opacity), transparent)
    );
    background-image: var(--panel-sheen);

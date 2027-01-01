@@ -1,11 +1,12 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: t3-argus <t3-argus@local>
 Date: Thu, 31 Dec 2026 08:05:00 +1100
-Subject: [PATCH] feat(web): add project thread grouping helper and sidebar nav menu slot
+Subject: [PATCH 5/6] feat(web): add project thread grouping helper and sidebar
+ nav menu slot
 
 ---
- apps/web/src/components/Sidebar.logic.test.ts | 16 ++++++++++++++++
- apps/web/src/components/Sidebar.logic.ts      | 20 ++++++++++++++++++++
+ apps/web/src/components/Sidebar.logic.test.ts | 16 +++++++++++++++
+ apps/web/src/components/Sidebar.logic.ts      | 20 +++++++++++++++++++
  apps/web/src/components/Sidebar.tsx           |  3 +++
  3 files changed, 39 insertions(+)
 
@@ -41,10 +42,10 @@ index f6b34ada..0b07157a 100644
 +  });
 +});
 diff --git a/apps/web/src/components/Sidebar.logic.ts b/apps/web/src/components/Sidebar.logic.ts
-index 2ad1a436..2d21f079 100644
+index b6bac188..025b6155 100644
 --- a/apps/web/src/components/Sidebar.logic.ts
 +++ b/apps/web/src/components/Sidebar.logic.ts
-@@ -1513,3 +1513,23 @@ export function sortScopedProjectsForSidebar<
+@@ -1516,3 +1516,23 @@ export function sortScopedProjectsForSidebar<
        left.id.localeCompare(right.id),
    );
  }
@@ -69,10 +70,10 @@ index 2ad1a436..2d21f079 100644
 +  );
 +}
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 86dbd02d..4e7e9845 100644
+index b34e1be0..0f357ce1 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
-@@ -273,6 +273,7 @@ import {
+@@ -277,6 +277,7 @@ import {
    SidebarThreadGroup,
    useSidebarOutlines,
  } from "./sidebar/SidebarThreadGroup";
@@ -80,7 +81,7 @@ index 86dbd02d..4e7e9845 100644
  import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
  import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
  import { onNavigationBlocked } from "../lib/navigationBlockers";
-@@ -3831,6 +3832,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3863,6 +3864,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      openCommandPalette({ open: "new-thread-in" });
    };
  
@@ -88,7 +89,7 @@ index 86dbd02d..4e7e9845 100644
    const newThreadShortcutLabel =
      shortcutLabelForCommand(keybindings, "chat.new") ??
      (canReuseCurrentProject ? shortcutLabelForCommand(keybindings, "chat.newLocal") : undefined);
-@@ -3838,6 +3840,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3870,6 +3872,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    return (
      <SidebarFolderDrop>
        <SidebarChromeHeader isElectron={isElectron} />

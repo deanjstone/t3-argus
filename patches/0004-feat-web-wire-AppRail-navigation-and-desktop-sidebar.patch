@@ -1,7 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: t3-argus <t3-argus@local>
 Date: Thu, 31 Dec 2026 08:00:00 +1100
-Subject: [PATCH] feat(web): wire AppRail navigation and desktop sidebar footer chrome
+Subject: [PATCH 4/6] feat(web): wire AppRail navigation and desktop sidebar
+ footer chrome
 
 ---
  apps/web/src/components/AppSidebarLayout.tsx      |  9 ++++++++-
@@ -9,10 +10,10 @@ Subject: [PATCH] feat(web): wire AppRail navigation and desktop sidebar footer c
  2 files changed, 19 insertions(+), 1 deletion(-)
 
 diff --git a/apps/web/src/components/AppSidebarLayout.tsx b/apps/web/src/components/AppSidebarLayout.tsx
-index c610de97..7cd7fcd3 100644
+index b601cf3f..6e84a13f 100644
 --- a/apps/web/src/components/AppSidebarLayout.tsx
 +++ b/apps/web/src/components/AppSidebarLayout.tsx
-@@ -45,6 +45,7 @@ import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
+@@ -46,6 +46,7 @@ import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
  import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
  import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
  import ThreadSidebar from "./Sidebar";
@@ -20,7 +21,7 @@ index c610de97..7cd7fcd3 100644
  import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
  import { isAppModalPage } from "./sidebar/mainAppLocation";
  import type { SidebarRouteReveal } from "./sidebar/routeReveal";
-@@ -474,9 +475,12 @@ export function AppSidebarLayout({
+@@ -477,9 +478,12 @@ export function AppSidebarLayout({
        ? { "--workspace-controls-left": MACOS_TRAFFIC_LIGHTS_LEFT_INSET }
        : {}
    ) as CSSProperties;
@@ -33,7 +34,7 @@ index c610de97..7cd7fcd3 100644
      ...windowControlsInsetStyle,
    } as CSSProperties;
    const threadsLabel = gt`Threads`;
-@@ -486,7 +490,7 @@ export function AppSidebarLayout({
+@@ -489,7 +493,7 @@ export function AppSidebarLayout({
    return (
      <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
        <SidebarProvider
@@ -42,7 +43,7 @@ index c610de97..7cd7fcd3 100644
          data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
          data-window-fullscreen={isWindowFullscreen ? "" : undefined}
          storageKey="chat_thread_sidebar_open"
-@@ -495,6 +499,9 @@ export function AppSidebarLayout({
+@@ -498,6 +502,9 @@ export function AppSidebarLayout({
          {showSidebar ? (
            <>
              <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
