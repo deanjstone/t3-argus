@@ -392,3 +392,5 @@ function LastActivityLabel(props: { readonly timestampMs: number }) {
   const elapsedMs = Math.max(0, Date.parse(`${nowMinute}:00.000Z`) - props.timestampMs);
   return <>{formatCompactElapsed(elapsedMs)}</>;
 }
+
+// diagnostic digest change (throwaway branch diag/real-server-14)
