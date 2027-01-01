@@ -30,13 +30,23 @@ run_plan() {
   bash "$PLAN" --current "$current" --candidates "$candidates_file" --known "$known_file" --digest "$digest"
 }
 
-# No new tag: candidates hold only the pinned tag and older nightlies.
-printf '%s\nv0.1.19-nightly.20270101.7100\nv0.1.18\nandroid-beta-884\n' "$current" >"$candidates_file"
+# No new tag: candidates hold only older nightlies and a non-nightly release.
+printf 'v0.1.19-nightly.20270101.7100\nv0.1.18\nandroid-beta-884\n' >"$candidates_file"
 : >"$known_file"
-check "no new tag stops" "none no newer nightly than $current" "$(run_plan)"
+check "no new tag stops" "none no nightly at or above $current" "$(run_plan)"
+
+# The pinned tag already built under this digest: nothing to do.
+printf '%s\n' "$current" >"$candidates_file"
+printf '%s %s built\n' "$current" "$digest" >"$known_file"
+check "pinned tag already built stops" "none $current already recorded for these patches" "$(run_plan)"
+
+# Repair: the pinned tag failed under old patches, was repaired in place, and has no record under this digest.
+printf '%s %s failed:apply patches\n' "$current" "oldpatches" >"$known_file"
+check "repaired pinned tag builds" "build $current" "$(run_plan)"
 
 # A newer nightly with no record builds.
 printf '%s\nv0.1.19-nightly.20270101.7140\nv0.1.19-nightly.20270101.7111\n' "$current" >"$candidates_file"
+: >"$known_file"
 check "clean new tag builds" "build v0.1.19-nightly.20270101.7140" "$(run_plan)"
 
 # The newest tag is chosen even when listed first.
