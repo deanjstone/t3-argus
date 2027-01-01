@@ -31,6 +31,11 @@ jobs:
       - name: Full check and build
         run: bash scripts/build.sh --check
 
+      - name: Drop source maps from the artifact
+        # Maps embed upstream source text, including example paths and a LAN address, and the
+        # app does not need them to run. The artifact is the shipped frontend only.
+        run: find dist -name '*.map' -delete
+
       - name: Refuse tokens in dist, report path-like strings
         run: |
           tokens="$(grep -rIoE 'ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(ant|proj)-[A-Za-z0-9_-]{20,}' dist || true)"
