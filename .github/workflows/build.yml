@@ -1,0 +1,53 @@
+name: Build
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version: "24"
+          cache: false
+          run-install: false
+
+      - name: Full check and build
+        run: bash scripts/build.sh --check
+
+      - name: Refuse local paths, hostnames or tokens in dist
+        run: |
+          if grep -rIlE '/home/|/mnt/|/Users/|\.upstream|[A-Za-z0-9-]+\.(local|lan|ts\.net)|ghp_|github_pat_|sk-[A-Za-z0-9]{16}' dist; then
+            echo "dist contains a local path, hostname or token-like string" >&2
+            exit 1
+          fi
+          test -f dist/index.html
+
+      - name: Name the artifact with the upstream tag and this commit
+        id: name
+        run: |
+          tag="$(tr -d '[:space:]' < UPSTREAM_TAG)"
+          echo "artifact=t3-argus-${tag}-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.name.outputs.artifact }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 30
