@@ -52,9 +52,9 @@ jobs:
             | sed -nE 's/^t3-argus-(.+)-([0-9a-f]{12})$/\1 \2 built/p' > "$runner_dir/known.txt"
 
           # Failed: the one open failure issue carries a machine marker per failed build.
-          gh issue list --state open --search 'in:title "t3-argus: scheduled release build failing"' \
+          gh issue list --state open --author app/github-actions --search 'in:title "t3-argus: scheduled release build failing"' \
             --json body --jq '.[].body' \
-            | sed -nE 's/^<!-- t3-argus-failure: (.+) ([0-9a-f]{12}) failed:(.+) -->$/\1 \2 failed:\3/p' >> "$runner_dir/known.txt" || true
+            | sed -nE 's/^<!-- t3-argus-failure: (.+) ([0-9a-f]{12}) failed:(apply patches|check|build|smoke test) -->$/\1 \2 failed:\3/p' >> "$runner_dir/known.txt" || true
 
           decision="$(bash scripts/release-plan.sh --current "$base" --candidates "$runner_dir/candidates.txt" \
             --known "$runner_dir/known.txt" --digest "$digest")"
@@ -204,7 +204,8 @@ jobs:
           asset="t3-argus-dist-${TAG}.tar.gz"
           tar -czf "$work/$asset" -C dist .
           (cd "$work" && sha256sum "$asset" > SHA256SUMS)
-          upstream_commit="$(git ls-remote https://github.com/pingdotgg/t3code.git "refs/tags/${TAG}^{}" | cut -f1)"
+          upstream_commit="$(git ls-remote https://github.com/pingdotgg/t3code.git "refs/tags/${TAG}" "refs/tags/${TAG}^{}" | awk -F'\t' '$2 ~ /\^\{\}$/ {peeled=$1} $2 !~ /\^\{\}$/ {plain=$1} END {print (peeled != "" ? peeled : plain)}')"
+          test -n "$upstream_commit"
           cat > "$work/notes.md" <<NOTES
           Custom T3 Code frontend built from upstream \`${TAG}\` (commit \`${upstream_commit}\`) with this repo at \`${GITHUB_SHA}\`.
 
@@ -229,7 +230,7 @@ jobs:
       - name: Keep the last five builds
         run: |
           set -euo pipefail
-          gh release list --limit 200 --json tagName --jq '.[].tagName' \
+          gh release list --limit 200 --json tagName,publishedAt --jq 'sort_by(.publishedAt) | reverse | .[].tagName' \
             | grep -E '^t3-argus-' \
             | tail -n +6 \
             | while IFS= read -r old_tag; do
@@ -237,8 +238,8 @@ jobs:
               done
 
   report-failure:
-    needs: [plan, build]
-    if: always() && needs.plan.outputs.decision == 'build' && needs.build.result == 'failure'
+    needs: [plan, build, publish]
+    if: always() && needs.plan.outputs.decision == 'build' && (needs.build.result == 'failure' || needs.build.result == 'cancelled' || needs.publish.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -260,35 +261,51 @@ jobs:
         continue-on-error: true
 
       - name: Write the failure facts by script
+        env:
+          APPLY: ${{ needs.build.outputs.apply }}
+          CHECK: ${{ needs.build.outputs.check }}
+          BUILD: ${{ needs.build.outputs.build }}
+          SMOKE: ${{ needs.build.outputs.smoke }}
+          PUBLISH: ${{ needs.publish.result }}
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/failure"
           mkdir -p "$work"
           logs="logs"
-          step="build"
-          log_file="$logs/build.log"
-          if [ "${{ needs.build.outputs.apply }}" != "success" ]; then
+          if [ -z "$APPLY" ]; then
+            step="build job did not finish"; log_file="$logs/none.log"
+          elif [ "$APPLY" != "success" ]; then
             step="apply patches"; log_file="$logs/apply.log"
-          elif [ "${{ needs.build.outputs.check }}" != "success" ]; then
+          elif [ "$CHECK" != "success" ]; then
             step="check"; log_file="$logs/check.log"
-          elif [ "${{ needs.build.outputs.smoke }}" != "success" ] && [ "${{ needs.build.outputs.build }}" = "success" ]; then
+          elif [ "$BUILD" != "success" ]; then
+            step="build"; log_file="$logs/build.log"
+          elif [ "$SMOKE" != "success" ]; then
             step="smoke test"; log_file="$logs/smoke.log"
-          fi
-          if [ ! -f "$log_file" ]; then
-            printf 'No log was captured for step: %s\n' "$step" > "$work/detail.txt"
           else
+            step="publish"; log_file="$logs/none.log"
+          fi
+
+          if [ -f "$log_file" ]; then
             grep -E 'CONFLICT|error|Error|patch failed|Patch failed|FAIL|failed' "$log_file" | head -n 200 > "$work/detail.txt" || true
+          fi
+          if [ ! -s "$work/detail.txt" ]; then
+            printf 'No log line matched for step: %s (build job: %s, publish: %s)\n' "$step" "${BUILD:-not run}" "$PUBLISH" > "$work/detail.txt"
           fi
 
           patch="(none: the step does not name a patch)"
+          failed_file=""
           if [ "$step" = "apply patches" ]; then
             index="$(sed -nE 's/.*Patch failed at ([0-9]+).*/\1/p' "$log_file" | head -n 1 || true)"
             if [ -n "$index" ]; then
-              patch="$(find patches -maxdepth 1 -name '*.patch' | sort | sed -n "${index}p" | xargs -r basename)"
+              patch="$(find patches -maxdepth 1 -name '*.patch' | sort | sed -n "$((10#$index))p" | xargs -r basename)"
+            fi
+            failed_file="$(sed -nE 's/^CONFLICT \(.*\): Merge conflict in (.+)$/\1/p' "$log_file" | head -n 1 || true)"
+            if [ -z "$failed_file" ]; then
+              failed_file="$(sed -nE 's/^error: patch failed: ([^:]+)(:[0-9]+)?$/\1/p' "$log_file" | head -n 1 || true)"
             fi
           fi
 
-          failed_file="$(sed -nE 's/^error: patch failed: ([^:]+)(:[0-9]+)?$/\1/p' "$log_file" 2>/dev/null | head -n 1 || true)"
           : > "$work/commits.txt"
           if [ -n "$failed_file" ]; then
             git clone --quiet --filter=blob:none --no-checkout https://github.com/pingdotgg/t3code.git "$work/upstream"
@@ -306,7 +323,7 @@ jobs:
           set -euo pipefail
           body="$(cat "$RUNNER_TEMP/body-path")"
           title="t3-argus: scheduled release build failing"
-          number="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number' || true)"
+          number="$(gh issue list --state open --author app/github-actions --search "in:title \"$title\"" --json number --jq '.[0].number' || true)"
           if [ -n "$number" ] && [ "$number" != "null" ]; then
             gh issue edit "$number" --body-file "$body"
             echo "updated issue $number" >> "$GITHUB_STEP_SUMMARY"
