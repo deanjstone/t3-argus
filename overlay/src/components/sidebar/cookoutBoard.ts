@@ -1,6 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { useCallback, useEffect } from "react";
+import { useEffect } from "react";
 
 import { readThreadPreviewState, setActivePreviewTab } from "~/previewStateStore";
 import { previewEnvironment } from "~/state/preview";
@@ -123,12 +124,13 @@ export function useOpenCookoutBoard(
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
   const openEnvironmentId = openThread?.environmentId ?? null;
   const openThreadId = openThread?.threadId ?? null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persist the open thread to localStorage so the button can find it later
   useEffect(() => {
     if (openEnvironmentId !== null && openThreadId !== null) {
       writeStoredLastThread({ environmentId: openEnvironmentId, threadId: openThreadId });
     }
   }, [openEnvironmentId, openThreadId]);
-  return useCallback(() => {
+  return () => {
     const lastThread = parseStoredLastThread(readStoredItem(COOKOUT_LAST_THREAD_KEY));
     const openRef =
       openEnvironmentId !== null && openThreadId !== null
@@ -139,7 +141,10 @@ export function useOpenCookoutBoard(
       window.open(address, "_blank", "noopener,noreferrer");
       return;
     }
-    const threadRef = scopeThreadRef(target.threadRef.environmentId, target.threadRef.threadId);
+    const threadRef = scopeThreadRef(
+      EnvironmentId.make(target.threadRef.environmentId),
+      ThreadId.make(target.threadRef.threadId),
+    );
     const existingTab = existingCookoutTab(threadRef);
     if (existingTab !== null) {
       useRightPanelStore.getState().openBrowser(rightPanelHostRef(threadRef), existingTab);
@@ -157,5 +162,5 @@ export function useOpenCookoutBoard(
         setActivePreviewTab(threadRef, activeTabId);
       }
     });
-  }, [address, openPreview, openEnvironmentId, openThreadId]);
+  };
 }
