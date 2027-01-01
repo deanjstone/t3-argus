@@ -26,5 +26,6 @@ T3_ARGUS_UPSTREAM_DIR="$tmp_upstream/upstream" bash "$REPO_ROOT/scripts/build.sh
 echo "t3-argus check: release script tests..."
 bash "$REPO_ROOT/scripts/tests/release-plan.test.sh"
 bash "$REPO_ROOT/scripts/tests/failure-report.test.sh"
+bash "$REPO_ROOT/scripts/tests/memory-guard.test.sh"
 
 echo "t3-argus check: PASS"

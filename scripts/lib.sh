@@ -29,6 +29,27 @@ read_upstream_tag() {
   printf '%s\n' "$tag"
 }
 
+check_memory_headroom() {
+  local meminfo="${T3_ARGUS_MEMINFO:-/proc/meminfo}"
+  local min_mb="${T3_ARGUS_MIN_AVAILABLE_MB:-2000}"
+  local available_kb
+  available_kb="$(awk '/^MemAvailable:/ { print $2 }' "$meminfo" 2>/dev/null || true)"
+  if [ -z "$available_kb" ]; then
+    echo "t3-argus: cannot read MemAvailable from $meminfo; skipping memory check" >&2
+    return 0
+  fi
+  local available_mb=$((available_kb / 1024))
+  if [ "$available_mb" -ge "$min_mb" ]; then
+    return 0
+  fi
+  if [ "${T3_ARGUS_ALLOW_LOW_MEMORY:-0}" = "1" ]; then
+    echo "t3-argus: only ${available_mb} MB available (need ${min_mb} MB); continuing because low memory is allowed" >&2
+    return 0
+  fi
+  echo "t3-argus: refused: only ${available_mb} MB available (need ${min_mb} MB). Do not build on the laptop; push the branch and read GitHub CI. Override with --allow-low-memory only if the owner approves." >&2
+  return 1
+}
+
 resolve_vp() {
   if [ -n "${VP_BIN:-}" ] && [ -x "$VP_BIN" ]; then
     printf '%s\n' "$VP_BIN"

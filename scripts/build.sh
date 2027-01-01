@@ -16,6 +16,7 @@ Options:
   --check          Run `vp run check` after installing dependencies
   --clean          Remove managed .upstream/ and dist/ before building from scratch
   --force          Discard unexported commits or edits in .upstream/
+  --allow-low-memory  Build even when MemAvailable is below the threshold (owner-approved only)
   -h, --help       Show this help
 EOF
 }
@@ -33,6 +34,7 @@ while [ "$#" -gt 0 ]; do
     --check) run_check=1; shift ;;
     --clean) clean_first=1; shift ;;
     --force) force_reset=1; shift ;;
+    --allow-low-memory) export T3_ARGUS_ALLOW_LOW_MEMORY=1; shift ;;
     -h | --help) usage; exit 0 ;;
     *) echo "build.sh: unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -58,6 +60,8 @@ if [ "$prepare_only" = "1" ]; then
   echo "t3-argus: prepared $UPSTREAM_DIR at $tag"
   exit 0
 fi
+
+check_memory_headroom
 
 ensure_dependencies "$tag" "$force_install"
 
