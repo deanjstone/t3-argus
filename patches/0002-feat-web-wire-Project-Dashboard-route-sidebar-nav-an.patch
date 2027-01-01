@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: t3-argus <t3-argus@local>
 Date: Wed, 30 Dec 2026 19:46:24 +1100
-Subject: [PATCH 2/3] feat(web): wire Project Dashboard route, sidebar nav, and
+Subject: [PATCH 2/6] feat(web): wire Project Dashboard route, sidebar nav, and
  command palette
 
 ---
@@ -12,10 +12,10 @@ Subject: [PATCH 2/3] feat(web): wire Project Dashboard route, sidebar nav, and
  4 files changed, 45 insertions(+), 1 deletion(-)
 
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index 10d4e1ee..c4dd3d9d 100644
+index dfb252dc..db58e0d7 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
-@@ -74,6 +74,7 @@ import {
+@@ -75,6 +75,7 @@ import {
    CheckIcon,
    ChevronRightIcon,
    CornerLeftUpIcon,
@@ -23,7 +23,7 @@ index 10d4e1ee..c4dd3d9d 100644
    FileSearchIcon,
    FolderGit2Icon,
    FolderIcon,
-@@ -2054,6 +2055,17 @@ function OpenCommandPaletteDialog(props: {
+@@ -2057,6 +2058,17 @@ function OpenCommandPaletteDialog(props: {
      });
    }
  

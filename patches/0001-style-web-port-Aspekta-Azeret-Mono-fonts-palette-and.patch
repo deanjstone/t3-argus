@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: t3-argus <t3-argus@local>
 Date: Wed, 30 Dec 2026 19:41:44 +1100
-Subject: [PATCH 1/3] style(web): port Aspekta/Azeret Mono fonts, palette, and
+Subject: [PATCH 1/6] style(web): port Aspekta/Azeret Mono fonts, palette, and
  popup surface tokens
 
 ---
@@ -273,12 +273,12 @@ index c453a081..1cbc0438 100644
          "forced-colors:data-highlighted:bg-[Highlight]! forced-colors:data-highlighted:text-[HighlightText]! forced-colors:data-highlighted:forced-color-adjust-none forced-colors:data-highlighted:[&_*]:text-[HighlightText]! forced-colors:data-highlighted:[&_[data-slot=kbd]]:bg-transparent!",
        )}
 diff --git a/apps/web/src/index.css b/apps/web/src/index.css
-index 8f53144a..35d672bc 100644
+index 541010d4..951986ae 100644
 --- a/apps/web/src/index.css
 +++ b/apps/web/src/index.css
-@@ -212,9 +212,41 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
-    default stacks are mirrored in `appearanceFonts.ts`. */
- @theme {
+@@ -217,9 +217,41 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+   --color-neutral-400: oklch(70.8% 0 0);
+   --color-neutral-950: oklch(14.5% 0 0);
    --font-sans:
 -    -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
 +    Aspekta, -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
@@ -320,7 +320,7 @@ index 8f53144a..35d672bc 100644
  }
  
  @theme inline {
-@@ -1325,6 +1357,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+@@ -1330,6 +1362,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    color-scheme: light;
    --radius: 0.5rem;
    --background: var(--color-zinc-25);
@@ -330,7 +330,7 @@ index 8f53144a..35d672bc 100644
    --app-chrome-background: var(--background);
    --toolbar-background: var(--app-chrome-background);
    --toolbar-foreground: var(--foreground);
-@@ -1384,11 +1419,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+@@ -1389,11 +1424,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    --update-foreground: var(--primary);
    /* Keep every sidebar primitive on the same light surface hierarchy, including
       portaled mobile sheets and settings navigation outside the app sidebar. */
@@ -344,7 +344,7 @@ index 8f53144a..35d672bc 100644
    --sidebar-row-active: var(--color-white);
    --sidebar-row-selected: var(--color-white);
    --sidebar-border: var(--border);
-@@ -1402,31 +1437,32 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+@@ -1407,31 +1442,32 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
  
    @variant dark {
      color-scheme: dark;
@@ -396,7 +396,7 @@ index 8f53144a..35d672bc 100644
      --info-foreground: var(--color-blue-400);
      --read-aloud-block: color-mix(in srgb, var(--info) 22%, transparent);
      --read-aloud-word: color-mix(in srgb, var(--info) 55%, transparent);
-@@ -1439,12 +1475,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+@@ -1444,12 +1480,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
      --warning-foreground: var(--color-amber-400);
      --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
      --update-foreground: var(--color-blue-400);
@@ -411,7 +411,7 @@ index 8f53144a..35d672bc 100644
      --terminal-cursor: rgb(180 203 255);
      --terminal-selection-background: rgb(180 203 255 / 25%);
    }
-@@ -1464,28 +1500,28 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+@@ -1469,28 +1505,28 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    --muted-foreground: var(--color-zinc-500);
    --border: var(--color-zinc-200);
    --input: var(--color-zinc-300);
@@ -450,7 +450,7 @@ index 8f53144a..35d672bc 100644
      --sidebar-foreground: var(--foreground);
      --sidebar-muted-foreground: var(--muted-foreground);
      --sidebar-control-surface: var(--muted);
-@@ -1493,9 +1529,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+@@ -1498,9 +1534,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
      --sidebar-row-active: color-mix(in srgb, var(--contrast-foreground) 11%, transparent);
      --sidebar-row-selected: color-mix(in srgb, var(--contrast-foreground) 7%, transparent);
      --sidebar-border: var(--border);
@@ -463,7 +463,7 @@ index 8f53144a..35d672bc 100644
    }
  }
  
-@@ -1809,6 +1845,172 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
+@@ -1814,6 +1850,172 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
    }
  }
  
@@ -636,7 +636,7 @@ index 8f53144a..35d672bc 100644
  /* Recompute contrast wherever a subtree owns its own semantic color palette. */
  :root,
  [data-app-sidebar] {
-@@ -2003,6 +2205,14 @@ body {
+@@ -2008,6 +2210,14 @@ body {
    overflow: hidden;
  }
  
