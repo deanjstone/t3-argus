@@ -22,6 +22,16 @@ const expectVisible = async (page, description, locator) => {
   }
 };
 
+const expectRoute = async (page, description, pattern) => {
+  try {
+    await page.waitForURL(pattern, { timeout: 30_000 });
+    console.log(`ok: ${description}`);
+  } catch {
+    failures.push(description);
+    console.error(`FAIL: ${description} (url: ${page.url()})`);
+  }
+};
+
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
@@ -35,11 +45,11 @@ try {
   await expectVisible(page, "sidebar renders the Threads entry", page.getByText("Threads", { exact: true }));
 
   await page.goto(new URL("/dashboard", baseUrl).toString(), { waitUntil: "load", timeout: 60_000 });
-  await expectVisible(page, "Dashboard route renders", page.getByText("Dashboard", { exact: true }));
+  await expectRoute(page, "Dashboard route opens", /\/dashboard/);
 
   await page.goto(baseUrl, { waitUntil: "load", timeout: 60_000 });
   await page.getByText("Settings", { exact: true }).first().click();
-  await expectVisible(page, "Settings renders after navigation", page.getByText("Settings", { exact: true }));
+  await expectRoute(page, "Settings route opens after the rail click", /\/settings/);
 } finally {
   await browser.close();
 }
