@@ -93,13 +93,13 @@ scripts/build.sh --check
 
 ## Scheduled release builds
 
-`.github/workflows/release.yml` runs every 6 hours (`17 */6 * * *`) on GitHub-hosted runners. Upstream cut 2 to 4 nightlies a day in late December 2026, so a 6-hour poll sees each one within 6 hours. Builds are not measured yet; the job allows 45 minutes.
+`.github/workflows/release.yml` runs every 6 hours (`17 */6 * * *`) on GitHub-hosted runners. Upstream cut 2 to 4 nightlies a day in late December 2026, so a 6-hour poll sees each one within 6 hours. The job allows 45 minutes; the build time of the verified runs is recorded on [t3-argus#14](https://github.com/deanjstone/t3-argus/issues/14).
 
 **Runs by itself, with no model:**
 
 1. Lists upstream tags and this repo's release and failure records, then `scripts/release-plan.sh` picks the newest nightly. Nothing newer, or one already built or failed under the same patches (`scripts/patch-digest.sh`), stops the run.
 2. Fetches the pinned tag and the new tag, so `git am -3` has the old blobs (`T3_ARGUS_BASE_TAG`). The new tag goes into `UPSTREAM_TAG` on the runner only; nothing is committed.
-3. Applies patches and overlay, runs `scripts/check.sh`, `scripts/build.sh --check` and `scripts/smoke.mjs` (fixed assertions: app rail, sidebar, Dashboard, Settings, no console errors).
+3. Applies patches and overlay, runs `scripts/check.sh`, then `scripts/build.sh --check`. The smoke test starts the built upstream T3 server (`apps/server` `serve`) on the built frontend, signs in through the server's pairing URL, chooses the first-run "start without" options, and runs `scripts/smoke.mjs` (fixed assertions: app rail, sidebar, Dashboard, Settings, no console errors). A static file server cannot stand in for the server: the app needs it to render the shell.
 4. **Pass:** publishes release `t3-argus-<upstream tag>-<digest>` with `t3-argus-dist-<tag>.tar.gz`, `SHA256SUMS` and the upstream commit. Keeps the last five.
 5. **Fail:** opens one issue titled `t3-argus: scheduled release build failing`, or edits it. It lists the failing step, the patch, the conflict text and upstream commits that touched the file since the last good tag. Nothing is published for a failed tag.
 
